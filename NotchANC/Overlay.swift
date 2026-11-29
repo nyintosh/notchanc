@@ -115,6 +115,32 @@ struct PillLayout: Equatable {
     var cutoutName: String? { hasCutout ? (middle < 150 ? "Dynamic Island" : "notch") : nil }
 }
 
+// The pointer shaken sideways: a few quick turns back and forth. Shaking files while dragging them calls the shelf.
+struct Shake {
+    static let turns = 3                       // direction changes that make a shake
+    static let within: TimeInterval = 0.6      // all of them inside this time
+    static let reach: CGFloat = 24             // the least sideways travel between turns, so a jittery hand isn't one
+
+    private var turned: [TimeInterval] = []
+    private var last: CGFloat?
+    private var start: CGFloat = 0             // where the current sweep began
+    private var direction: CGFloat = 0         // -1 left, 1 right, 0 not yet known
+
+    // Each pointer position as it comes; true once the last moves make a shake.
+    mutating func add(_ x: CGFloat, at time: TimeInterval) -> Bool {
+        defer { last = x }
+        guard let last, x != last else { return false }
+        let heading: CGFloat = x > last ? 1 : -1
+        if heading != direction {
+            if direction != 0, abs(last - start) >= Self.reach { turned.append(time) }
+            direction = heading
+            start = last
+        }
+        turned.removeAll { time - $0 > Self.within }
+        return turned.count >= Self.turns
+    }
+}
+
 extension NSScreen {
     func pillLayout() -> PillLayout {
         PillLayout(screen: frame, topInset: safeAreaInsets.top,
@@ -187,8 +213,11 @@ final class NotchOverlay {
     var menu: NSMenu?   // right-click menu, the same one the menu bar icon shows
     var onCommand: ((MediaCommand) -> Void)?
     var onOpen: (() -> Void)?   // clicking the player's icon or title
-    var onSummon: (() -> Void)?   // a shortcut wants the pill up, or no longer does
+    var onSummon: (() -> Void)?   // a shortcut or a shake wants the pill up, or no longer does
     private(set) var summoned = false
+    private var shake = Shake()
+    private var shook = false        // files being dragged were shaken: the shelf opens on the pointer's screen until the drag ends
+    private var shookUp = false      // and the shake brought the pill up, so the drag's end lets it go
     var output = Output(name: "", headphones: false) {
         didSet { if output != oldValue { pills.forEach { $0.setOutput(output) } } }
     }
@@ -347,24 +376,49 @@ final class NotchOverlay {
     // A short wait before opening, so a pointer passing over the menu bar doesn't open it; a longer one before closing.
     private func hover() {
         let mouse = NSEvent.mouseLocation
-        // A drag in progress whose pasteboard holds files: the pill opens on the shelf, ready for the drop.
+        // A drag in progress whose pasteboard holds files. The pill keeps out of its way, so every drag past the menu
+        // bar doesn't open it, until the files are shaken; then the shelf opens, ready for the drop.
         let carryingFiles = NSEvent.pressedMouseButtons & 1 != 0 && UserDefaults.standard.bool(forKey: CardPart.shelf.rawValue)
             && NSPasteboard(name: .drag).canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+        if carryingFiles {
+            if !shook, shake.add(mouse.x, at: ProcessInfo.processInfo.systemUptime) {
+                shook = true
+                if !summoned {
+                    summoned = true
+                    shookUp = true
+                    onSummon?()   // shows the pill if nothing else had it up
+                }
+            }
+        } else {
+            shake = Shake()
+            shook = false
+            if shookUp {
+                shookUp = false
+                summoned = false
+                onSummon?()
+            }
+        }
         for p in pills where !p.held {   // a card opened by shortcut stays until dismissed
+            let called = shook && p.screenFrame.contains(mouse)
             // Over a full-screen app the pill shows once the pointer is pushed to the top, and stays while the
             // pointer keeps to the menu bar's strip or to the pill and its card.
             // A timer that has rung shows it anyway, until the card is opened.
-            p.setVisible(!p.inFullScreen || countdown.rang || PillLayout.isPushedToTop(mouse, of: p.screenFrame)
+            p.setVisible(!p.inFullScreen || countdown.rang || called || PillLayout.isPushedToTop(mouse, of: p.screenFrame)
                          || (p.visible && (p.expanded || p.strip.contains(mouse) || p.hitRect.contains(mouse))))
-            let inside = p.visible && p.hitRect.contains(mouse)
+            // Unshaken files pass over the pill to whatever is under it; shaken ones keep the shelf open until dropped.
+            let inside = called || (p.visible && p.hitRect.contains(mouse) && !(carryingFiles && !p.expanded))
             // Clicks pass through to the menu bar, except while the pointer is on the pill (buttons, right-click menu).
             if p.window.ignoresMouseEvents == inside { p.window.ignoresMouseEvents = !inside }
             if inside {
                 p.collapseTimer?.invalidate(); p.collapseTimer = nil
-                if !p.expanded, p.openTimer == nil {
+                if called, !p.expanded {
+                    p.openTimer?.invalidate(); p.openTimer = nil
+                    p.setExpanded(true, tab: .shelf)
+                    watch()
+                } else if !p.expanded, p.openTimer == nil {
                     p.openTimer = .scheduledTimer(withTimeInterval: Pill.openDelay, repeats: false) { [weak self, weak p] _ in
                         p?.openTimer = nil
-                        p?.setExpanded(true, tab: carryingFiles ? .shelf : .now)
+                        p?.setExpanded(true)
                         self?.watch()
                     }
                 }

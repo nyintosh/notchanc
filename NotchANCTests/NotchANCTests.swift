@@ -206,6 +206,31 @@ struct ColorTests {
     }
 }
 
+struct ShakeTests {
+    // Feeds sideways positions a fixed time apart; true if any of them completed a shake.
+    func shakes(_ xs: [CGFloat], every step: TimeInterval) -> Bool {
+        var shake = Shake()
+        return xs.enumerated().map { shake.add($1, at: Double($0) * step) }.contains(true)
+    }
+
+    @Test func quickTurnsShake() {
+        // Three sweeps of 60pt back and forth, each over three moves 30 ms apart.
+        #expect(shakes([0, 20, 40, 60, 40, 20, 0, 20, 40, 60, 40, 20, 0], every: 0.03))
+    }
+
+    @Test func steadyDragDoesNot() {
+        #expect(!shakes(Array(stride(from: 0, through: 600, by: 20)), every: 0.03))
+    }
+
+    @Test func jitterDoesNot() {
+        #expect(!shakes([0, 8, 0, 8, 0, 8, 0, 8, 0, 8], every: 0.03))   // turns, but under the 24pt reach
+    }
+
+    @Test func slowTurnsDoNot() {
+        #expect(!shakes([0, 60, 0, 60, 0, 60, 0], every: 0.4))   // three turns, spread over more than 0.6 s
+    }
+}
+
 struct LayoutTests {
     let screen = NSRect(x: 0, y: 0, width: 2056, height: 1329)
 
