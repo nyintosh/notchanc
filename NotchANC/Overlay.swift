@@ -198,16 +198,18 @@ final class NotchOverlay {
         didSet {
             if track != oldValue { pills.forEach { $0.setTrack(track) } }
             listen()
+            watch()
         }
     }
 
     // The visualizer hears the Mac's output only while a pill shows something playing.
     private func listen() { tap.isRunning = shown != nil && track?.playing == true }
 
-    // The tiles' readings are taken only while a pill is open.
+    // The readings are taken while a pill is open, for the tiles, or shows nothing loaded, for the bar's rings.
     private func watch() {
-        glance.isWatching = pills.contains(where: \.expanded)
-        if glance.isWatching { countdown.seen() }
+        let open = pills.contains(where: \.expanded)
+        glance.isWatching = open || (shown == .media && track == nil)
+        if open { countdown.seen() }
     }
 
     // nil hides the pill. Switching between ANC and media rebuilds it in the new colour.
@@ -294,6 +296,7 @@ final class NotchOverlay {
                         }]
                 .compactMap { $0 }
         }
+        watch()
     }
 
     // A keyboard shortcut: open the card on that tab, on the screen the pointer is on, and keep it open with the
@@ -448,6 +451,8 @@ private final class Pill {
     static let shadow: CGFloat = 40    // room around the open card for its shadow, so the window never cuts it
     static let font = NSFont.systemFont(ofSize: 11, weight: .semibold)
     static let countdownWidth: CGFloat = 32   // "24:59" on the bar's right
+    static let ring: CGFloat = 14             // one of the Mac's rings on the bar while nothing is loaded
+    static let ringPair = 2 * ring + 6        // two of them, on each side of the bar
     static let openDelay: TimeInterval = 0.12
     static let closeDelay: TimeInterval = 0.4
 
@@ -509,10 +514,12 @@ private final class Pill {
     }
 
     // A running countdown takes the right end; otherwise a track brings its bars or pause mark, a rung timer its bell.
+    // With nothing loaded the Mac's rings take the icon's place and, unless something else has it, the right end.
     static func barWidth(_ layout: PillLayout, _ mode: PillMode, _ track: Track?, counting: Bool, rang: Bool) -> CGFloat {
         guard !layout.hasCutout else { return layout.bar.width }
-        let trailing: CGFloat? = counting ? countdownWidth : track != nil || rang ? PillLayout.icon : nil
-        return PillLayout.barWidth(text: barText(mode, track).map(textWidth), trailing: trailing)
+        let rings = mode == .media && track == nil
+        let trailing: CGFloat? = counting ? countdownWidth : track != nil || rang ? PillLayout.icon : rings ? ringPair : nil
+        return PillLayout.barWidth(text: barText(mode, track).map(textWidth), trailing: trailing) + (rings ? ringPair - PillLayout.icon : 0)
     }
 
     // The window reaches below the bar and beyond its sides for the card;
@@ -842,6 +849,7 @@ private struct PillView: View {
     private var open: Bool { state.expanded }
     private var playing: Bool { state.track?.playing == true }
     private var idle: Bool { mode == .media && !playing }
+    private var rings: Bool { mode == .media && state.track == nil }   // nothing loaded: the bar shows how busy the Mac is
     private var tint: Color { Color(nsColor: color) }
 
     var body: some View {
@@ -921,10 +929,10 @@ private struct PillView: View {
     }
 
     // Each icon follows the spot marked for it: in the bar, or in the card once it's open.
-    // Collapsed, the app's icon stands for a track and the state's icon shows only without one;
+    // Collapsed, the app's icon stands for a track and the state's icon shows only for Noise Cancellation;
     // open, the state's icon sits in its chip while Noise Cancellation is on.
     private var icons: some View {
-        let stateOpacity: Double = open ? (mode == .anc ? 1 : 0) : state.track != nil ? 0 : idle ? 0.45 : 1
+        let stateOpacity: Double = open ? (mode == .anc ? 1 : 0) : state.track != nil || idle ? 0 : 1
         return ZStack {
             // Kept on the other tabs, hidden on the bar's spot: without a spot to follow it would take the whole window.
             if state.track != nil {
@@ -979,6 +987,7 @@ private struct PillView: View {
                             .matchedGeometryEffect(id: Spot.state, in: space, isSource: !open || !showsListening)
                         Color.clear.frame(width: PillLayout.icon, height: 18)
                             .matchedGeometryEffect(id: Spot.art, in: space, isSource: !open || state.tab != .now)
+                        if rings { MacRings(glance: glance, tint: tint, left: true).opacity(open ? 0 : 1) }
                     }
                     if !layout.hasCutout, let text = Pill.barText(mode, state.track) {
                         Marquee(text: NSAttributedString(string: text, attributes: [.font: Pill.font, .foregroundColor: color]),
@@ -1001,7 +1010,7 @@ private struct PillView: View {
     }
 
     // The bell once a timer has rung, until the card is opened; the countdown while one runs, playing or not;
-    // else bars while something plays, a pause mark while a track waits, or nothing.
+    // else bars while something plays, a pause mark while a track waits, or with nothing loaded the Mac's rings.
     @ViewBuilder private var trailing: some View {
         if countdown.rang {
             // The bell rings in short bursts, hanging from its top.
@@ -1037,6 +1046,8 @@ private struct PillView: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.45))
                 .accessibilityLabel("Paused")
+        } else if rings {
+            MacRings(glance: glance, tint: tint, left: false).opacity(open ? 0 : 1)
         }
     }
 
@@ -1239,6 +1250,40 @@ private struct PillView: View {
         }
         .buttonStyle(Press(reduceMotion: reduceMotion))
         .accessibilityLabel(name)
+    }
+}
+
+// How busy the Mac is, on the bar while nothing is loaded: processor and graphics at the left end, memory and disk
+// at the right. Only this view redraws with the readings.
+private struct MacRings: View {
+    @ObservedObject var glance: Glance
+    let tint: Color
+    let left: Bool
+
+    var body: some View {
+        HStack(spacing: Pill.ringPair - 2 * Pill.ring) {
+            if left {
+                ring("C", "Processor", glance.mac.processor)
+                if let graphics = glance.mac.graphics { ring("G", "Graphics", graphics) }
+            } else {
+                if let memory = glance.mac.memory { ring("M", "Memory", memory) }
+                if let disk = glance.mac.disk { ring("S", "Disk", disk) }
+            }
+        }
+    }
+
+    private func ring(_ letter: String, _ name: String, _ percent: Int) -> some View {
+        ZStack {
+            Circle().stroke(.white.opacity(0.16), lineWidth: 2)
+            Circle()
+                .trim(from: 0, to: CGFloat(percent) / 100)
+                .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(letter).font(.system(size: 6, weight: .bold)).foregroundStyle(.white.opacity(0.7))
+        }
+        .frame(width: Pill.ring, height: Pill.ring)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) \(percent) percent")
     }
 }
 

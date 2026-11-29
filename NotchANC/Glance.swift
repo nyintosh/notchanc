@@ -1,5 +1,6 @@
 // What the card reads from the system: the headphones' battery for the output chip, and for the tiles the next
-// calendar event and how busy the Mac is (processor, graphics, memory, disk). Read only while a pill is open.
+// calendar event and how busy the Mac is (processor, graphics, memory, disk). Read only while a pill is open, or
+// while it shows how busy the Mac is with nothing loaded.
 
 import EventKit
 import Foundation
@@ -55,7 +56,7 @@ final class Glance: ObservableObject {
             guard isWatching else { return }
             readings = 0
             read()
-            timer = .scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.read() }
+            timer = .scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.read() }
         }
     }
 
@@ -70,10 +71,10 @@ final class Glance: ObservableObject {
             mac.processor = self.mac.processor
         }
         ticks = now
-        // Battery levels, the calendar and the disk move slowly: every 30 seconds is plenty.
-        if readings % 15 == 0 { mac.disk = Self.disk() }
+        // Battery levels, the calendar and the disk move slowly: every eighth reading, about half a minute, is plenty.
+        if readings % 8 == 0 { mac.disk = Self.disk() }
         if mac != self.mac { self.mac = mac }
-        if readings % 15 == 0 {
+        if readings % 8 == 0 {
             readHeadphones()
             readEvent()
         }
