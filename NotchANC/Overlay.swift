@@ -18,6 +18,7 @@ import UniformTypeIdentifiers
 let presets: [(name: String, hex: String)] = [
     ("Orange", "#FF9F0A"), ("Yellow", "#FFD60A"), ("Green", "#30D158"), ("Mint", "#63E6E2"), ("Teal", "#40C8E0"),
     ("Blue", "#0A84FF"), ("Indigo", "#5E5CE6"), ("Purple", "#BF5AF2"), ("Pink", "#FF375F"), ("Red", "#FF453A"),
+    ("Monochrome", "#E5E5E5"),
 ]
 
 // Menu bar icon choices while Noise Cancellation is off; the first is the default.
@@ -854,6 +855,10 @@ private struct PillView: View {
     private var idle: Bool { mode == .media && !playing }
     private var readings: Bool { mode == .media && state.track == nil }   // nothing loaded: the bar shows how busy the Mac is
     private var tint: Color { Color(nsColor: color) }
+    // A grey, Monochrome among them, washes nothing: the pill stays black with a plain edge.
+    private var grey: Bool { color.usingColorSpace(.sRGB)?.saturationComponent == 0 }
+    private var wash: Color { grey ? .clear : tint }
+    private var edge: Color { grey ? .white.opacity(0.5) : tint }
 
     var body: some View {
         let h = layout.bar.height
@@ -865,7 +870,7 @@ private struct PillView: View {
             // The card keeps its final size and the growing pill uncovers it, so nothing reflows mid-motion.
             shape.fill(.black)
                 .frame(width: width, height: h + (open ? card : 0))
-                .overlay { LinearGradient(colors: [.clear, tint.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom) }
+                .overlay { LinearGradient(colors: [.clear, wash.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom) }
                 .overlay(alignment: .bottom) {
                     // The countdown has the visualizer's place, so the sound shows as a glow along the lower edge.
                     if playing, countdown.session != nil, !open, !reduceMotion {
@@ -883,7 +888,7 @@ private struct PillView: View {
                 }
                 // The edge fades in with the wash, so no line shows along the top of the screen.
                 .overlay {
-                    shape.stroke(LinearGradient(colors: [.clear, tint.opacity(idle ? 0.14 : 0.28)], startPoint: .top, endPoint: .bottom),
+                    shape.stroke(LinearGradient(colors: [.clear, edge.opacity(idle ? 0.14 : 0.28)], startPoint: .top, endPoint: .bottom),
                                  lineWidth: 1)
                 }
                 .overlay {

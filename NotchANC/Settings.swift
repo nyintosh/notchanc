@@ -300,6 +300,7 @@ private struct StyleEditor: View {
                     Button { color = preset.hex } label: {
                         Circle().fill(Color(nsColor: NSColor(hex: preset.hex)!))
                             .frame(width: 18, height: 18)
+                            .overlay { Circle().strokeBorder(.primary.opacity(0.15), lineWidth: 0.5) }   // so the light one shows on a light window
                             .overlay { if color == preset.hex { Circle().stroke(.primary, lineWidth: 2).padding(-3) } }
                     }
                     .buttonStyle(.plain)

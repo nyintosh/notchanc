@@ -54,7 +54,7 @@ On displays without a notch, such as an external monitor, the pill sits centred 
 - **Stays out of the way.** Clicks pass through to the menu bar. While another app is full screen it stays out of sight until you push the pointer to the top of the screen, like the menu bar. Clicking it never brings NotchANC to the front; only its search field takes the keyboard, and gives it back when the card closes.
 - **Right-click the pill** for Settings, Check for Updates and Quit.
 - **Hide the menu bar icon** if you prefer. Open NotchANC again to bring up Settings.
-- **Make it yours.** Pick the colour (any colour) and icon for each state, choose the menu bar icon, choose when the Now Playing pill shows, turn each tile and tab of the card on or off, change the keyboard shortcuts, set the timer's lengths, open at login, and get automatic updates.
+- **Make it yours.** Pick the colour (any colour, or Monochrome for a plain black pill) and icon for each state, choose the menu bar icon, choose when the Now Playing pill shows, turn each tile and tab of the card on or off, change the keyboard shortcuts, set the timer's lengths, open at login, and get automatic updates.
 
 <p align="center">
   <img src="docs/images/settings-general.png" width="400" alt="Settings, General pane">
