@@ -976,7 +976,7 @@ private struct PillView: View {
                     ZStack {
                         // Each icon stays on its bar spot while the card has no place for it.
                         Color.clear.frame(width: PillLayout.icon, height: 18)
-                            .matchedGeometryEffect(id: Spot.state, in: space, isSource: !open)
+                            .matchedGeometryEffect(id: Spot.state, in: space, isSource: !open || !showsListening)
                         Color.clear.frame(width: PillLayout.icon, height: 18)
                             .matchedGeometryEffect(id: Spot.art, in: space, isSource: !open || state.tab != .now)
                     }
@@ -1047,11 +1047,13 @@ private struct PillView: View {
                                   menu: state.menuHeight) - Pill.chips - 1
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
-                chip(listeningText, on: mode == .anc) {
-                    ZStack {
-                        Color.clear.frame(width: PillLayout.icon, height: 18)
-                            .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
-                        if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
+                if showsListening {
+                    chip(listeningText, on: mode == .anc) {
+                        ZStack {
+                            Color.clear.frame(width: PillLayout.icon, height: 18)
+                                .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
+                            if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
+                        }
                     }
                 }
                 if !state.output.name.isEmpty {
@@ -1119,6 +1121,9 @@ private struct PillView: View {
             }
         }
     }
+
+    // Noise Cancellation means nothing without headphones.
+    private var showsListening: Bool { mode == .anc || state.output.headphones }
 
     // The headphones' own mode when it is known and isn't Noise Cancellation; otherwise just on or off.
     private var listeningText: String {
