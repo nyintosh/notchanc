@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.8]
+- **The card's tiles fill their row.** With a tile turned off in Settings › Card, or calendar access refused, the other tiles widen instead of leaving a blank space.
+
 ## [1.0.7]
 - **A new look for the pill.** It is washed in its state's colour, shows the playing app's icon, and a pause mark while paused. Hovering opens one card: the listening mode (Noise Cancellation, Transparency, Adaptive) and the output device with its volume and your headphones' battery on top, the player below. On a display without a notch the bar now hugs its text.
 - **Tiles in the card.** Under the player: the next calendar event with how soon it starts, and four rings for how busy the Mac is: processor, graphics, memory and disk. The calendar is read only after you press Show events.
