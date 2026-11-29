@@ -7,21 +7,24 @@ struct ParserTests {
     let dump = "2026-11-13 15:25:46.492 Df bluetoothd[67442:cee213] [com.apple.bluetooth:CBAccessoryDaemon] Connection monitor: CBDevice 7BA4, PrNm AirPods Pro, DvF 0x25885D80407F < AACP ANC Transparency >, LsnM Transparency, LsMC 0xE < ANC Transparency AutoANC >, BTv 6.0"
 
     @Test func deviceDump() {
-        #expect(AirPodsMonitor.parse(dump) == false)
-        #expect(AirPodsMonitor.parse(dump.replacingOccurrences(of: "LsnM Transparency", with: "LsnM ANC")) == true)
-        #expect(AirPodsMonitor.parse(dump.replacingOccurrences(of: "LsnM Transparency", with: "LsnM NoiseCancellation")) == true)
-        #expect(AirPodsMonitor.parse(dump.replacingOccurrences(of: "LsnM Transparency", with: "LsnM AutoANC")) == false)
+        #expect(AirPodsMonitor.parse(dump) == .transparency)
+        #expect(AirPodsMonitor.parse(dump.replacingOccurrences(of: "LsnM Transparency", with: "LsnM ANC")) == .noiseCancellation)
+        #expect(AirPodsMonitor.parse(dump.replacingOccurrences(of: "LsnM Transparency", with: "LsnM NoiseCancellation")) == .noiseCancellation)
+        #expect(AirPodsMonitor.parse(dump.replacingOccurrences(of: "LsnM Transparency", with: "LsnM AutoANC")) == .adaptive)
+        #expect(AirPodsMonitor.parse(dump.replacingOccurrences(of: "LsnM Transparency", with: "LsnM Something")) == .other)
     }
 
     @Test func listeningModeNumbers() {
-        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 2") == true)
-        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 3") == false)
-        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 4") == false)
+        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 1") == .off)
+        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 2") == .noiseCancellation)
+        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 3") == .transparency)
+        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 4") == .adaptive)
+        #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 9") == .other)
     }
 
     @Test func receivedListenMode() {
-        #expect(AirPodsMonitor.parse("Received Listen mode 0x2 as ANC from device") == true)
-        #expect(AirPodsMonitor.parse("Received Listen mode 0x3 as Transparency from device") == false)
+        #expect(AirPodsMonitor.parse("Received Listen mode 0x2 as ANC from device") == .noiseCancellation)
+        #expect(AirPodsMonitor.parse("Received Listen mode 0x3 as Transparency from device") == .transparency)
     }
 
     @Test func unrelatedLine() {
@@ -60,6 +63,142 @@ struct NowPlayingTests {
     }
 }
 
+struct MediaVisibilityTests {
+    @Test func shows() {
+        for playing in [false, true] {
+            for toHeadphones in [false, true] {
+                #expect(!MediaVisibility.never.shows(playing: playing, toHeadphones: toHeadphones))
+                #expect(MediaVisibility.headphones.shows(playing: playing, toHeadphones: toHeadphones) == (playing && toHeadphones))
+                #expect(MediaVisibility.anyOutput.shows(playing: playing, toHeadphones: toHeadphones) == playing)
+                #expect(MediaVisibility.always.shows(playing: playing, toHeadphones: toHeadphones))
+            }
+        }
+    }
+}
+
+struct GlanceTests {
+    // system_profiler SPBluetoothDataType -json on macOS 27.2 (trimmed): levels come as "34%" strings.
+    @Test func headphones() {
+        let report = """
+        {"SPBluetoothDataType":[{"device_connected":[
+          {"Keyboard":{"device_minorType":"Keyboard"}},
+          {"AirPods Pro":{"device_batteryLevelCase":"34%","device_batteryLevelLeft":"90%","device_batteryLevelRight":"100%"}}
+        ],"device_not_connected":[{"Old Headset":{"device_batteryLevelMain":"50%"}}]}]}
+        """
+        let found = Glance.headphones(in: Data(report.utf8))
+        #expect(found == Headphones(name: "AirPods Pro", left: 90, right: 100, charger: 34, main: nil))
+        #expect(found?.level == 90)
+        #expect(Glance.headphones(in: Data("{}".utf8)) == nil)
+    }
+
+    @Test func percent() {
+        #expect(Glance.percent(0, of: 16) == 0)
+        #expect(Glance.percent(5, of: 16) == 31)
+        #expect(Glance.percent(16, of: 16) == 100)
+        #expect(Glance.percent(20, of: 16) == 100)
+        #expect(Glance.percent(1, of: 0) == 0)
+    }
+
+    @Test func when() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let event = { (start: TimeInterval) in NextEvent(title: "Standup", start: now.addingTimeInterval(start), end: now.addingTimeInterval(start + 1800)) }
+        #expect(event(-600).when(at: now) == "Now")
+        #expect(event(0).when(at: now) == "Now")
+        #expect(event(30).when(at: now) == "in 1 min")
+        #expect(event(12 * 60).when(at: now) == "in 12 min")
+        #expect(event(59 * 60).when(at: now) == "in 59 min")
+        #expect(event(60 * 60).when(at: now).hasPrefix("at "))
+    }
+}
+
+struct CountdownTests {
+    @Test func text() {
+        #expect(Countdown.text(remaining: 25 * 60) == "25:00")
+        #expect(Countdown.text(remaining: 59.2) == "1:00")
+        #expect(Countdown.text(remaining: 0.4) == "0:01")
+        #expect(Countdown.text(remaining: -3) == "0:00")
+        #expect(Countdown.text(remaining: 3899) == "1:04:59")
+    }
+}
+
+struct ClipboardTests {
+    @Test func adding() {
+        func adding(_ text: String, to texts: [String]) -> [String] {
+            Clipboard.adding(Copy(text: text), to: texts.map(Copy.init(text:))).map(\.text)
+        }
+        #expect(adding("b", to: ["a"]) == ["b", "a"])
+        #expect(adding("a", to: ["b", "a"]) == ["a", "b"])
+        #expect(adding(" \n", to: ["a"]) == ["a"])
+        let full = (1...Clipboard.limit).map(String.init)
+        #expect(adding("new", to: full) == ["new"] + full.dropLast())
+    }
+}
+
+struct ShortcutTests {
+    @Test func stored() {
+        let shortcut = Shortcut(keyCode: 9, modifiers: 6144, label: "⌃⌥V")
+        #expect(shortcut.stored == "9,6144,⌃⌥V")
+        #expect(Shortcut(stored: shortcut.stored) == shortcut)
+        #expect(Shortcut(stored: "43,256,⌘,") == Shortcut(keyCode: 43, modifiers: 256, label: "⌘,"))
+        #expect(Shortcut(stored: "") == nil && Shortcut(stored: "9,6144") == nil && Shortcut(stored: "x,1,A") == nil)
+    }
+}
+
+struct ClipboardPinTests {
+    @Test func togglingPin() {
+        let a = Copy(text: "a"), b = Copy(text: "b"), c = Copy(text: "c"), x = Copy(text: "x")
+        let pinned = Clipboard.togglingPin(b, pinned: [x], items: [a, b, c])
+        #expect(pinned.pinned.map(\.text) == ["x", "b"] && pinned.items.map(\.text) == ["a", "c"])
+        let unpinned = Clipboard.togglingPin(x, pinned: [x, b], items: [a, c])
+        #expect(unpinned.pinned.map(\.text) == ["b"] && unpinned.items.map(\.text) == ["x", "a", "c"])
+    }
+}
+
+struct ClipboardKindTests {
+    @Test func kind() {
+        #expect(Clipboard.kind(of: "https://example.com/docs") == .link)
+        #expect(Clipboard.kind(of: " http://example.com\n") == .link)
+        #expect(Clipboard.kind(of: "see https://example.com") == .text)
+        #expect(Clipboard.kind(of: "mailto:someone") == .text)
+        #expect(Clipboard.kind(of: "#0A84FF") == .color(NSColor(hex: "#0A84FF")!))
+        #expect(Clipboard.kind(of: "Meeting moved to 3 pm") == .text)
+    }
+
+    @Test func kindOfCopy() {
+        let rich = Copy(items: [["public.utf8-plain-text": Data("Hi".utf8), "public.rtf": Data("{\\rtf1 Hi}".utf8)]])
+        #expect(Clipboard.kind(of: rich) == .rich && rich.isRich && rich.text == "Hi")
+        let rtfOnly = Copy(items: [["public.rtf": Data("{\\rtf1 Hello}".utf8)]])   // copied with no plain text beside it
+        #expect(rtfOnly.text == "Hello" && rtfOnly.isRich)
+        let file = Copy(items: [["public.file-url": URL(fileURLWithPath: "/tmp/Report.pdf").dataRepresentation]])
+        #expect(Clipboard.kind(of: file) == .files && file.title == "Report.pdf")
+        #expect(Clipboard.kind(of: Copy(text: "https://example.com")) == .link && !Copy(text: "x").isRich)
+    }
+
+    // The richest format Quick Look can show: an image over its text, rich text over plain, none for an empty copy.
+    @Test func previewFormat() {
+        let rich = Copy(items: [["public.utf8-plain-text": Data("Hi".utf8), "public.rtf": Data("{\\rtf1 Hi}".utf8)]])
+        #expect(Clipboard.previewFormat(of: rich)?.ext == "rtf")
+        #expect(Clipboard.previewFormat(of: Copy(text: "plain"))?.ext == "txt")
+        let image = Copy(items: [["public.png": Data([0x89]), "public.utf8-plain-text": Data("name".utf8)]])
+        #expect(Clipboard.previewFormat(of: image)?.ext == "png")
+        #expect(Clipboard.previewFormat(of: Copy(items: [])) == nil)
+    }
+
+    @Test func previewName() {
+        #expect(Clipboard.previewName(of: Copy(text: "\n  Notes: a/b\nsecond line")) == "Notes- a-b")
+        #expect(Clipboard.previewName(of: Copy(text: String(repeating: "x", count: 80))).count == 60)
+        #expect(Clipboard.previewName(of: Copy(text: " ")) == "Copy")
+    }
+}
+
+struct ShelfTests {
+    @Test func adding() {
+        let a = URL(fileURLWithPath: "/tmp/a.pdf"), b = URL(fileURLWithPath: "/tmp/b.png")
+        #expect(Shelf.adding([b], to: [a]) == [a, b])
+        #expect(Shelf.adding([a, b, b], to: [a]) == [a, b])
+    }
+}
+
 struct ColorTests {
     @Test func hexRoundTrip() {
         for hex in ["#FF9F0A", "#0A84FF", "#000000", "#FFFFFF"] { #expect(NSColor(hex: hex)?.hex == hex) }
@@ -71,44 +210,63 @@ struct LayoutTests {
     let screen = NSRect(x: 0, y: 0, width: 2056, height: 1329)
 
     // 14" MacBook Pro, measured: 2056pt wide, 38pt inset, 918pt auxiliary areas, a 220pt notch.
-    // 100pt text areas: each side opens to 48 + 100 + 10 = 158pt.
     @Test func notch() {
         let l = PillLayout(screen: screen, topInset: 38,
                            leftAux: NSRect(x: 0, y: 1291, width: 918, height: 38),
-                           rightAux: NSRect(x: 1138, y: 1291, width: 918, height: 38), barHeight: 24, textWidth: 100)
+                           rightAux: NSRect(x: 1138, y: 1291, width: 918, height: 38), barHeight: 24)
         #expect(l.hasCutout && l.middle == 220 && l.cutoutName == "notch")
-        #expect(l.window == NSRect(x: 918 - 158, y: 1291, width: 158 + 220 + 158, height: 38))
-        #expect(l.collapsed == NSRect(x: 158 - 52, y: 0, width: 52 + 220 + 52, height: 38))
-        #expect(l.expanded == NSRect(x: 0, y: 0, width: 536, height: 38))
-        #expect(l.leftText == NSRect(x: 48, y: 0, width: 100, height: 38))
-        #expect(l.rightText == NSRect(x: 536 - 148, y: 0, width: 100, height: 38))
+        #expect(l.bar == NSRect(x: 918 - 52, y: 1291, width: 52 + 220 + 52, height: 38))
+        #expect(l.open == NSRect(x: 1028 - 300, y: 1291, width: 600, height: 38))
     }
 
     @Test func island() {
         let l = PillLayout(screen: screen, topInset: 38,
                            leftAux: NSRect(x: 0, y: 1291, width: 978, height: 38),
-                           rightAux: NSRect(x: 1078, y: 1291, width: 978, height: 38), barHeight: 24, textWidth: 100)
+                           rightAux: NSRect(x: 1078, y: 1291, width: 978, height: 38), barHeight: 24)
         #expect(l.middle == 100 && l.cutoutName == "Dynamic Island")
-        #expect(l.window.minX == CGFloat(978 - 158))
+        #expect(l.bar.minX == CGFloat(978 - 52) && l.bar.width == 204)
+        #expect(l.open.midX == 1028)
     }
 
     // Built-in display placed right of a primary external one, cutout off the screen's midpoint.
     @Test func offCentreOnSecondaryScreen() {
         let l = PillLayout(screen: NSRect(x: 3440, y: 0, width: 2000, height: 1300), topInset: 38,
                            leftAux: NSRect(x: 3440, y: 1262, width: 800, height: 38),
-                           rightAux: NSRect(x: 4440, y: 1262, width: 1000, height: 38), barHeight: 24, textWidth: 100)
+                           rightAux: NSRect(x: 4440, y: 1262, width: 1000, height: 38), barHeight: 24)
         #expect(l.middle == 200)
-        #expect(l.window.minX == CGFloat(3440 + 800 - 158))
-        #expect(l.window.maxX == CGFloat(4440 + 158))
+        #expect(l.bar.minX == CGFloat(3440 + 800 - 52))
+        #expect(l.bar.maxX == CGFloat(4440 + 52))
+        #expect(l.open.midX == 4340)
     }
 
-    // No cutout: the original full pill, the same size collapsed and hovered, text between the icons.
+    // No cutout: a bar centred in the menu bar, at most 386pt wide, opening to the card's width.
     @Test func noCutout() {
         let l = PillLayout(screen: NSRect(x: 0, y: 0, width: 3440, height: 1440), topInset: 0,
-                           leftAux: .zero, rightAux: .zero, barHeight: 24, textWidth: 100)
+                           leftAux: .zero, rightAux: .zero, barHeight: 24)
         #expect(!l.hasCutout && l.cutoutName == nil)
-        #expect(l.window == NSRect(x: 1720 - 193, y: 1416, width: 48 + 290 + 48, height: 24))
-        #expect(l.collapsed == l.expanded)
-        #expect(l.leftText == NSRect(x: 48, y: 0, width: 290, height: 24) && l.rightText == l.leftText)
+        #expect(l.bar == NSRect(x: 1720 - 193, y: 1416, width: 386, height: 24))
+        #expect(l.open == NSRect(x: 1720 - 300, y: 1416, width: 600, height: 24))
+    }
+
+    @Test func pushedToTop() {
+        let screen = NSRect(x: 2560, y: -200, width: 2056, height: 1329)
+        #expect(PillLayout.isPushedToTop(NSPoint(x: 3000, y: 1128), of: screen))
+        #expect(!PillLayout.isPushedToTop(NSPoint(x: 3000, y: 1100), of: screen))
+        #expect(!PillLayout.isPushedToTop(NSPoint(x: 100, y: 1128), of: screen))
+        #expect(!PillLayout.isPushedToTop(NSPoint(x: 3000, y: 1900), of: screen))   // on a display placed above this one
+    }
+
+    // The list beside the preview is six rows tall (a row is 30, a gap 6), so an image in the preview has room.
+    @Test func clipList() {
+        #expect(PillLayout.clipList == 210)
+    }
+
+    // Without a cutout the bar hugs its content (16 edge, 20 icon, 12 gap) and stops growing at the widest text.
+    @Test func barWidth() {
+        #expect(PillLayout.barWidth(text: nil, trailing: nil) == 52)
+        #expect(PillLayout.barWidth(text: 100, trailing: nil) == 164)
+        #expect(PillLayout.barWidth(text: 100, trailing: 20) == 196)
+        #expect(PillLayout.barWidth(text: nil, trailing: 32) == 96)
+        #expect(PillLayout.barWidth(text: 1000, trailing: 20) == PillLayout.maxBar)
     }
 }
