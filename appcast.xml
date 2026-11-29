@@ -3,6 +3,21 @@
     <channel>
         <title>NotchANC</title>
         <item>
+            <title>1.0.9</title>
+            <pubDate>Sun, 29 Nov 2026 19:22:16 +0700</pubDate>
+            <sparkle:version>47</sparkle:version>
+            <sparkle:shortVersionString>1.0.9</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- **Useful when nothing plays.** The idle pill shows how busy the Mac is: CPU and GPU on one side, memory and disk on the other, refreshed every 4 seconds.
+- **Shake to open the shelf.** Dragging files past the menu bar no longer opens the shelf. Give them a quick shake while dragging and it opens on that screen, even if the pill was hidden. Files held over a shelf that already has some light up its drop box.
+- **Monochrome.** A new colour that keeps the pill plain black, with no wash.
+- The Noise Cancellation chip shows only while sound goes to headphones.
+- Fixed the app's icon growing far too large when the card opened on the shelf or clipboard, or when switching back to the first tab.
+
+]]></description>
+            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.9/NotchANC-1.0.9.dmg" length="2740657" type="application/octet-stream" sparkle:edSignature="ZFqbBOTiFVEWkFxSD/dskXLTRDgUYXyIt2DDk3LE4hGpuZSu0HrkTLEZyznGtUHJOE1XLx7wWRDC+h1PH4F7Bg=="/>
+        </item>
+        <item>
             <title>1.0.8</title>
             <pubDate>Sun, 29 Nov 2026 13:58:58 +0700</pubDate>
             <sparkle:version>38</sparkle:version>
@@ -31,22 +46,6 @@
 
 ]]></description>
             <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.7/NotchANC-1.0.7.dmg" length="2725019" type="application/octet-stream" sparkle:edSignature="BXatTODVOCRsryZuaGrEKRMZI3T5fYTEGWyLOrY7Rahq7V2YSJ9cG9CdpKcHFDwBhWU2QcLndls9lRchxf7ZBg=="/>
-        </item>
-        <item>
-            <title>1.0.6</title>
-            <pubDate>Fri, 27 Nov 2026 20:38:17 +0700</pubDate>
-            <sparkle:version>29</sparkle:version>
-            <sparkle:shortVersionString>1.0.6</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **Click the track to go to it.** Clicking the player's icon or title brings the playing app forward, and in a browser switches to the tab that's playing. macOS asks once per browser.
-- **Control what's playing.** Hover the pill and it opens into a small player with the app's icon, title, artist, progress, and previous, play/pause and next. Play/pause changes the moment you press it.
-- The collapsed pill's icons travel into the player, so opening and closing read as one smooth motion.
-- **The visualizer moves with the music.** It follows the sound that's playing, so NotchANC now asks once for System Audio Recording. The sound stays on your Mac and is never recorded.
-- Hovering waits a moment before opening, so passing over the menu bar doesn't open it.
-- Now needs macOS 14.2 or later.
-
-]]></description>
-            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.6/NotchANC-1.0.6.dmg" length="2089069" type="application/octet-stream" sparkle:edSignature="NRXbJEnxwaab2cXuaXWKrgcRRy0NnyDP4odUqZgoIREQzrF4zYNENWaKE9rcBRTNSsEz6f7+O+Y3EZPgC/nqDQ=="/>
         </item>
         <item>
             <title>1.0.5</title>
