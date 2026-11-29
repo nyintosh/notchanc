@@ -2098,7 +2098,7 @@ private struct ClipboardView: View {
 private struct Tiles: View {
     static let height: CGFloat = 64
     static let spacing: CGFloat = 8
-    static let width = (PillLayout.cardWidth - 2 * PillView.margin - 3 * spacing) / 4   // room for four in a row
+    static let row = PillLayout.cardWidth - 2 * PillView.margin   // the whole row's width
 
     @ObservedObject var glance: Glance
     @ObservedObject var countdown: Countdown
@@ -2111,14 +2111,22 @@ private struct Tiles: View {
     @AppStorage(Countdown.presetKeys[1]) private var second = Countdown.presetDefaults[1]
     @AppStorage(Countdown.presetKeys[2]) private var third = Countdown.presetDefaults[2]
 
-    // The row is four tiles wide: the event, the Mac's two, the timer.
+    // The event and the timer take one share of the row each, the Mac's rings two. The tiles that show split the
+    // whole row in those shares, so one turned off in Settings, or the calendar refused, leaves no gap.
     var body: some View {
         HStack(spacing: Self.spacing) {
-            if showsCalendar { calendar }
+            if showsEvent { calendar }
             if showsMac { mac }
             if showsTimer { timer }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)   // from the left edge, however many are on
+    }
+
+    private var showsEvent: Bool { showsCalendar && [.notDetermined, .fullAccess].contains(glance.calendar) }
+
+    private func width(shares: Int) -> CGFloat {
+        let tiles = [showsEvent, showsMac, showsTimer].filter { $0 }.count
+        let all = (showsEvent ? 1 : 0) + (showsMac ? 2 : 0) + (showsTimer ? 1 : 0)
+        return (Self.row - CGFloat(tiles - 1) * Self.spacing) / CGFloat(all) * CGFloat(shares)
     }
 
     // How busy the Mac is, one ring each: processor, graphics, memory, disk.
@@ -2130,7 +2138,7 @@ private struct Tiles: View {
             if let disk = glance.mac.disk { ring("SSD", "Disk", disk) }
         }
         .padding(.horizontal, 10)
-        .frame(width: 2 * Self.width + Self.spacing, height: Self.height)
+        .frame(width: width(shares: 2), height: Self.height)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
@@ -2249,7 +2257,7 @@ private struct Tiles: View {
     private func box(@ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 3, content: content)
             .padding(10)
-            .frame(width: Self.width, height: Self.height, alignment: .topLeading)
+            .frame(width: width(shares: 1), height: Self.height, alignment: .topLeading)
             .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
