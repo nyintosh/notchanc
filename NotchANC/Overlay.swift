@@ -926,12 +926,14 @@ private struct PillView: View {
     private var icons: some View {
         let stateOpacity: Double = open ? (mode == .anc ? 1 : 0) : state.track != nil ? 0 : idle ? 0.45 : 1
         return ZStack {
-            if state.track != nil, !open || state.tab == .now {   // the other tabs have no place for it
+            // Kept on the other tabs, hidden on the bar's spot: without a spot to follow it would take the whole window.
+            if state.track != nil {
                 art
                     .aspectRatio(1, contentMode: .fit)
                     .matchedGeometryEffect(id: Spot.art, in: space, isSource: false)
                     .scaleEffect(opening ? 0.95 : 1)
                     .animation(reduceMotion ? nil : Self.press, value: opening)
+                    .opacity(open && state.tab != .now ? 0 : 1)
             }
             Image(systemName: mode.icon)
                 .font(.system(size: 13, weight: .semibold))
@@ -965,10 +967,6 @@ private struct PillView: View {
 
     private enum Spot { case art, state }
 
-    private func spot(_ id: Spot, inCard: Bool) -> some View {
-        Color.clear.frame(width: PillLayout.icon, height: 18).matchedGeometryEffect(id: id, in: space, isSource: inCard == open)
-    }
-
     // The collapsed bar: the icon on the left, what's playing on the right. Without a cutout the text sits between.
     private func bar(width: CGFloat, height: CGFloat) -> some View {
         Color.clear
@@ -976,8 +974,11 @@ private struct PillView: View {
             .overlay(alignment: .leading) {
                 HStack(spacing: PillLayout.gap) {
                     ZStack {
-                        spot(.state, inCard: false)
-                        spot(.art, inCard: false)
+                        // Each icon stays on its bar spot while the card has no place for it.
+                        Color.clear.frame(width: PillLayout.icon, height: 18)
+                            .matchedGeometryEffect(id: Spot.state, in: space, isSource: !open)
+                        Color.clear.frame(width: PillLayout.icon, height: 18)
+                            .matchedGeometryEffect(id: Spot.art, in: space, isSource: !open || state.tab != .now)
                     }
                     if !layout.hasCutout, let text = Pill.barText(mode, state.track) {
                         Marquee(text: NSAttributedString(string: text, attributes: [.font: Pill.font, .foregroundColor: color]),
@@ -1048,7 +1049,8 @@ private struct PillView: View {
             HStack(spacing: 8) {
                 chip(listeningText, on: mode == .anc) {
                     ZStack {
-                        spot(.state, inCard: true)
+                        Color.clear.frame(width: PillLayout.icon, height: 18)
+                            .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
                         if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
                     }
                 }
