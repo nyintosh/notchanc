@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.9]
+- **Useful when nothing plays.** The idle pill shows how busy the Mac is: CPU and GPU on one side, memory and disk on the other, refreshed every 4 seconds.
+- **Shake to open the shelf.** Dragging files past the menu bar no longer opens the shelf. Give them a quick shake while dragging and it opens on that screen, even if the pill was hidden. Files held over a shelf that already has some light up its drop box.
+- **Monochrome.** A new colour that keeps the pill plain black, with no wash.
+- The Noise Cancellation chip shows only while sound goes to headphones.
+- Fixed the app's icon growing far too large when the card opened on the shelf or clipboard, or when switching back to the first tab.
+
 ## [1.0.8]
 - **The card's tiles fill their row.** With a tile turned off in Settings › Card, or calendar access refused, the other tiles widen instead of leaving a blank space.
 
