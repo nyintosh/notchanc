@@ -488,7 +488,8 @@ private final class Pill {
     static let tools: CGFloat = 26 + tilesGap  // the search field and the remove button over a tab's content, and the gap under them
     static let footer: CGFloat = tilesGap + 26 + tilesGap  // the blurred bar along the bottom of the shelf and the clipboard
     static let underRows = tilesGap + footer   // under the last row: the same gap as between the other rows, then the footer
-    static let emptyTab = tilesGap + tools + 84 + underRows   // an empty shelf or clipboard: its tools and a box saying what it's for
+    static let emptySlot: CGFloat = 84   // the box saying what an empty shelf or clipboard is for, or that files can be dropped
+    static let emptyTab = tilesGap + tools + emptySlot + underRows   // an empty shelf or clipboard: its tools and that box
     static let fullTab = tilesGap + tools + PillLayout.clipList + underRows   // its tools, then the list beside the preview
     static let previewWidth: CGFloat = 200
 
@@ -1795,6 +1796,12 @@ private struct ShelfView: View {
             if shelf.files.isEmpty {
                 EmptySlot(symbol: "tray.and.arrow.down", title: "Drop files here",
                           detail: "They stay where they are. Drag one out to use it.", lit: dropping, tint: tint)
+            } else if dropping {
+                // Files held over a shelf that has some: the empty shelf's box, lit, in place of the files.
+                EmptySlot(symbol: "tray.and.arrow.down", title: "Drop to add",
+                          detail: "They stay where they are. Drag one out to use it.", lit: true, tint: tint)
+                    .frame(height: Pill.emptySlot)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else if found.isEmpty {
                 noMatches(query)
             } else {
@@ -1864,7 +1871,7 @@ private struct ShelfView: View {
         .padding(.bottom, found.isEmpty ? PillView.margin : 0)
         .overlay(alignment: .bottom) {
             // Only with something listed to act on; until then the drop zone takes its room.
-            if !found.isEmpty {
+            if !found.isEmpty, !dropping {
                 TabFooter(primary: "Open", trigger: actions, menu: $menu, pressed: pressed, reduceMotion: reduceMotion, submit: open) {
                     target.map { file in [
                         [
