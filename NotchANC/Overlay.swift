@@ -939,6 +939,7 @@ private struct PillView: View {
     @AppStorage(CardPart.shelf.rawValue) private var showsShelf = true
     @AppStorage(CardPart.clipboard.rawValue) private var showsClipboard = true
     @Namespace private var space
+    @Environment(\.colorScheme) private var scheme   // the system's light or dark mode
     @State private var opening = false   // the press on the icon and title, which the travelling icon follows too
 
     private var open: Bool { state.expanded }
@@ -954,6 +955,9 @@ private struct PillView: View {
         guard open else { return false }
         if #available(macOS 26, *) { return true } else { return false }
     }
+
+    // How much the frost is darkened: a little less in light mode, where the card reads as smoky grey.
+    static func dim(_ scheme: ColorScheme) -> Double { scheme == .dark ? 0.72 : 0.64 }
 
     // Black over the notch's height, then an eased fade into the glass, so no band shows under the chips.
     static func notchFade(bar: CGFloat, total: CGFloat) -> [Gradient.Stop] {
@@ -975,8 +979,13 @@ private struct PillView: View {
             // notch; the collapsed pill stays black with its wash and edge.
             ZStack {
                 if #available(macOS 26, *) {
-                    Color.clear
-                        .glassEffect(.regular.tint(wash.opacity(idle ? 0.12 : 0.24)), in: shape)
+                    // A heavy frost of what's behind and the glass over it, both darkened so even the faintest text
+                    // reads over a white window.
+                    ZStack {
+                        Blur(blending: .behindWindow)
+                        Color.clear.glassEffect(.regular.tint(wash.opacity(idle ? 0.12 : 0.24)), in: shape)
+                        Color.black.opacity(Self.dim(scheme))
+                    }
                         .overlay { LinearGradient(stops: Self.notchFade(bar: h, total: h + card), startPoint: .top, endPoint: .bottom) }
                         .environment(\.colorScheme, .dark)   // the pill is always dark, whatever the system wears
                     shape.fill(.black).opacity(open ? 0 : 1)
@@ -994,6 +1003,7 @@ private struct PillView: View {
                 }
                 .overlay(alignment: .top) {
                     self.card
+                        .environment(\.colorScheme, .dark)   // its glass controls stay dark in light mode too
                         .frame(width: layout.open.width, height: card)
                         .padding(.top, h)
                         .opacity(open ? 1 : 0)
@@ -1282,7 +1292,7 @@ private struct PillView: View {
             icon()
             Text(text)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(on ? 0.95 : 0.6))
+                .foregroundStyle(.white.opacity(on ? 0.95 : 0.8))
                 .lineLimit(1)
             trailing()
         }
@@ -1355,7 +1365,7 @@ private struct PillView: View {
                 Text("-" + Self.time(duration - p))
             }
             .font(.system(size: 10, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.5))
+            .foregroundStyle(.white.opacity(0.65))
         }
     }
 
@@ -1425,7 +1435,7 @@ private struct HeadphonesBattery: View {
                 Text("\(level)%")
             }
             .font(.system(size: 11, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.6))
+            .foregroundStyle(.white.opacity(0.8))
             .padding(.leading, 2)
             .help(headphones.charger.map { "\(headphones.name), case \($0)%" } ?? headphones.name)
             .accessibilityElement(children: .ignore)
@@ -1454,7 +1464,7 @@ private struct EmptySlot: View {
                 .foregroundStyle(lit ? tint : .white.opacity(0.5))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.65))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1673,10 +1683,12 @@ private struct TabFooter: View {
 
 // The window's own content blurred, behind the footer.
 private struct Blur: NSViewRepresentable {
+    var blending = NSVisualEffectView.BlendingMode.withinWindow
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
         view.material = .hudWindow
-        view.blendingMode = .withinWindow
+        view.blendingMode = blending
         view.state = .active
         view.appearance = NSAppearance(named: .darkAqua)
         return view
@@ -1769,7 +1781,7 @@ private struct PreviewPane<Content: View>: View {
             VStack(spacing: 3) {
                 ForEach(facts, id: \.name) { fact in
                     HStack(spacing: 8) {
-                        Text(fact.name).foregroundStyle(.white.opacity(0.45))
+                        Text(fact.name).foregroundStyle(.white.opacity(0.65))
                         Spacer(minLength: 0)
                         Text(fact.value).foregroundStyle(.white.opacity(0.85)).lineLimit(1).truncationMode(.middle)
                     }
@@ -1881,7 +1893,7 @@ private struct FilePreview: View {
 private func noMatches(_ query: String) -> some View {
     Text("Nothing matches “\(query)”")
         .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(.white.opacity(0.65))
         .lineLimit(1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 }
@@ -2200,7 +2212,7 @@ private struct ClipboardView: View {
             Text(title).font(.system(size: 10, weight: .semibold))
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(.white.opacity(0.65))
         .padding(.leading, 4)
         .frame(height: PillLayout.clipHeader)
     }
@@ -2341,7 +2353,7 @@ private struct Tiles: View {
             VStack(spacing: -1) {
                 Text("\(percent)").font(.system(size: 12, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
                     + Text("%").font(.system(size: 7, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
-                Text(short).font(.system(size: 6.5, weight: .bold)).foregroundStyle(.white.opacity(0.6))
+                Text(short).font(.system(size: 6.5, weight: .bold)).foregroundStyle(.white.opacity(0.65))
             }
         }
         .frame(width: 46, height: 46)
@@ -2425,7 +2437,7 @@ private struct Tiles: View {
             caption(symbol, name)
             self.value(value)
             if let detail {
-                Text(detail).font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                Text(detail).font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
@@ -2434,7 +2446,7 @@ private struct Tiles: View {
     private func caption(_ symbol: String, _ name: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(tint)
-            Text(name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            Text(name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
         }
     }
 
