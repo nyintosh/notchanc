@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.11]
+- **Files for the shelf.** The Permissions pane can now allow the Desktop, Documents and Downloads folders up front, so previews and details of the files you park on the shelf just work.
+- System Audio Recording now shows as allowed in Permissions once the visualizer has heard something play.
+
 ## [1.0.10]
 - **Drop files on the notch.** Drag files to the notch and the shelf opens, even when the pill is hidden. A quick shake still opens it anywhere.
 - **Permissions in one place.** The first launch opens Settings on a new Permissions pane that shows what NotchANC may use, why, and lets you allow each in one go.
