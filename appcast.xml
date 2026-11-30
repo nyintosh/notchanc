@@ -3,6 +3,24 @@
     <channel>
         <title>NotchANC</title>
         <item>
+            <title>1.0.10</title>
+            <pubDate>Tue, 01 Dec 2026 00:27:45 +0700</pubDate>
+            <sparkle:version>57</sparkle:version>
+            <sparkle:shortVersionString>1.0.10</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- **Drop files on the notch.** Drag files to the notch and the shelf opens, even when the pill is hidden. A quick shake still opens it anywhere.
+- **Permissions in one place.** The first launch opens Settings on a new Permissions pane that shows what NotchANC may use, why, and lets you allow each in one go.
+- **Liquid Glass.** On macOS 26 and later the open card sits on the system's glass, in a dark panel that stays readable over anything and keeps your state's colour.
+- **New Settings.** A sidebar with an icon for each pane, a header on every pane, labelled rows, and a proper About page.
+- **Clearer previews.** The shelf's and clipboard's preview shows the item larger, with its name and details under it. Files held over a full shelf get a drop box that fills the space.
+- Settings and Quick Look now open in the middle of the display the pointer is on.
+- Fixed the pill staying up, or showing and hiding over and over, with no headphones connected: it read old or other devices' AirPods lines from the system log.
+- Fixed your Monochrome colour disappearing in Settings in light mode.
+
+]]></description>
+            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.10/NotchANC-1.0.10.dmg" length="2790821" type="application/octet-stream" sparkle:edSignature="1r5izHtxxh40w67MAB5IjczKzSofNvpbP6APLbakPRbafhCs0inyNmM7IlgKsJFO7qdCsrfHEA0R+/FENYdBCQ=="/>
+        </item>
+        <item>
             <title>1.0.9</title>
             <pubDate>Sun, 29 Nov 2026 19:22:16 +0700</pubDate>
             <sparkle:version>47</sparkle:version>
@@ -27,25 +45,6 @@
 
 ]]></description>
             <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.8/NotchANC-1.0.8.dmg" length="2725486" type="application/octet-stream" sparkle:edSignature="4qAFFa/05JogI7Y54tRwxPaEo9ecyaiIJZPT4rvHqkxy7Yle9f75IKYI58pkSWigRntBlc/7NwBaWuwkaxamDg=="/>
-        </item>
-        <item>
-            <title>1.0.7</title>
-            <pubDate>Sun, 29 Nov 2026 13:37:54 +0700</pubDate>
-            <sparkle:version>32</sparkle:version>
-            <sparkle:shortVersionString>1.0.7</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **A new look for the pill.** It is washed in its state's colour, shows the playing app's icon, and a pause mark while paused. Hovering opens one card: the listening mode (Noise Cancellation, Transparency, Adaptive) and the output device with its volume and your headphones' battery on top, the player below. On a display without a notch the bar now hugs its text.
-- **Tiles in the card.** Under the player: the next calendar event with how soon it starts, and four rings for how busy the Mac is: processor, graphics, memory and disk. The calendar is read only after you press Show events.
-- **File shelf.** Drag files onto the pill to park them; open one with a click, drag it back out to use it, search them by name, or Remove all. The files stay where they are. A pane beside them shows the chosen file's preview, kind, size and date.
-- **Clipboard history.** The last fifty things you copied (text, rich text, images and files), in a tab of the card: your two newest copies on top, then the ones you pinned, then the rest, with a pane beside them previewing the chosen copy (the image, the text with its styling, a link's site). Click one to paste it where you're typing, or just copy it when no text field is active (macOS asks for Accessibility access once; switch pasting off in Settings › Card to only copy), paste styled text as plain text from ⌘K, search them, pin the ones to keep, delete one, or Clear all the rest. Kept in memory only except for pins, and anything a password manager marks as secret is skipped.
-- **Keyboard shortcuts.** ⌥⇧C opens the clipboard and ⌥⇧F the shelf from any app, even while the pill is hidden. Type to search, ↑ and ↓ to choose, Return to paste or open, ⌘K for the other actions (paste as plain text, copy without pasting, open a link in the browser, pin, delete, clear all, show in Finder; type to find one, or use the shortcut shown beside each, such as ⌘↵ to copy without pasting or ⌃X to delete), Space for Quick Look on a file or a copy (with the search field empty; the arrows step through), Esc to close; a bar under the list shows both with their keys. Change or remove them in Settings › Card.
-- **Quick timer and focus session.** Start a timer from the card (5, 15 or 25 minutes, or your own three lengths), or a focus session (25 or 50 minutes, set in Settings › Focus). The pill shows the time left, even while something plays (the sound then moves as a soft wave of light along its lower edge), and at the end chimes three times while the pill pulses and its bell rings, until you open the card, even over a full-screen app. A focus session can run one of your Shortcuts when it starts and another when it ends, to turn a macOS Focus on and off.
-- **A new Settings window.** A sidebar with General, Pill, Card, Focus and About. Card turns each tile and the shelf and clipboard tabs on or off and sets their shortcuts; Focus sets the timer's three lengths and the focus session.
-- **Out of the way in full screen.** While another app is full screen, the pill stays hidden until you push the pointer to the top of the screen, on every display.
-- **Choose when the Now Playing pill shows.** Settings › Pill now offers Never, With headphones, With any output and Always. With any output also shows it for the Mac's speakers; Always keeps the pill in place even when nothing plays.
-
-]]></description>
-            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.7/NotchANC-1.0.7.dmg" length="2725019" type="application/octet-stream" sparkle:edSignature="BXatTODVOCRsryZuaGrEKRMZI3T5fYTEGWyLOrY7Rahq7V2YSJ9cG9CdpKcHFDwBhWU2QcLndls9lRchxf7ZBg=="/>
         </item>
         <item>
             <title>1.0.5</title>
