@@ -3,6 +3,18 @@
     <channel>
         <title>NotchANC</title>
         <item>
+            <title>1.0.11</title>
+            <pubDate>Tue, 01 Dec 2026 00:44:56 +0700</pubDate>
+            <sparkle:version>60</sparkle:version>
+            <sparkle:shortVersionString>1.0.11</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- **Files for the shelf.** The Permissions pane can now allow the Desktop, Documents and Downloads folders up front, so previews and details of the files you park on the shelf just work.
+- System Audio Recording now shows as allowed in Permissions once the visualizer has heard something play.
+
+]]></description>
+            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.11/NotchANC-1.0.11.dmg" length="2796163" type="application/octet-stream" sparkle:edSignature="jmeoHTVBZTeYSd47GZlBXWadTWeUE/gm6ARzycYuMMWoR58boepEForGBPuzm9h6uoLkEO0Ukx5o5DmjT/pJCA=="/>
+        </item>
+        <item>
             <title>1.0.10</title>
             <pubDate>Tue, 01 Dec 2026 00:27:45 +0700</pubDate>
             <sparkle:version>57</sparkle:version>
@@ -34,17 +46,6 @@
 
 ]]></description>
             <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.9/NotchANC-1.0.9.dmg" length="2740657" type="application/octet-stream" sparkle:edSignature="ZFqbBOTiFVEWkFxSD/dskXLTRDgUYXyIt2DDk3LE4hGpuZSu0HrkTLEZyznGtUHJOE1XLx7wWRDC+h1PH4F7Bg=="/>
-        </item>
-        <item>
-            <title>1.0.8</title>
-            <pubDate>Sun, 29 Nov 2026 13:58:58 +0700</pubDate>
-            <sparkle:version>38</sparkle:version>
-            <sparkle:shortVersionString>1.0.8</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **The card's tiles fill their row.** With a tile turned off in Settings › Card, or calendar access refused, the other tiles widen instead of leaving a blank space.
-
-]]></description>
-            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.8/NotchANC-1.0.8.dmg" length="2725486" type="application/octet-stream" sparkle:edSignature="4qAFFa/05JogI7Y54tRwxPaEo9ecyaiIJZPT4rvHqkxy7Yle9f75IKYI58pkSWigRntBlc/7NwBaWuwkaxamDg=="/>
         </item>
         <item>
             <title>1.0.5</title>
