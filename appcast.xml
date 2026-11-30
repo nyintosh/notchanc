@@ -3,6 +3,17 @@
     <channel>
         <title>NotchANC</title>
         <item>
+            <title>1.0.12</title>
+            <pubDate>Tue, 01 Dec 2026 03:09:07 +0700</pubDate>
+            <sparkle:version>63</sparkle:version>
+            <sparkle:shortVersionString>1.0.12</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- **Clipboard history that lasts.** Your copies are now kept when NotchANC quits or updates, until you delete them, clear the history or turn it off.
+
+]]></description>
+            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.12/NotchANC-1.0.12.dmg" length="2819654" type="application/octet-stream" sparkle:edSignature="FSMI6WwzzLW4xSK8D5qK+TrRBCZnpBP4fOwrPXvrqnE6LdX1LhwJ9pRQ9EiyCzgYQLpy2ltM3CFJ3DCfVHLvCQ=="/>
+        </item>
+        <item>
             <title>1.0.11</title>
             <pubDate>Tue, 01 Dec 2026 00:44:56 +0700</pubDate>
             <sparkle:version>60</sparkle:version>
@@ -31,21 +42,6 @@
 
 ]]></description>
             <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.10/NotchANC-1.0.10.dmg" length="2790821" type="application/octet-stream" sparkle:edSignature="1r5izHtxxh40w67MAB5IjczKzSofNvpbP6APLbakPRbafhCs0inyNmM7IlgKsJFO7qdCsrfHEA0R+/FENYdBCQ=="/>
-        </item>
-        <item>
-            <title>1.0.9</title>
-            <pubDate>Sun, 29 Nov 2026 19:22:16 +0700</pubDate>
-            <sparkle:version>47</sparkle:version>
-            <sparkle:shortVersionString>1.0.9</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **Useful when nothing plays.** The idle pill shows how busy the Mac is: CPU and GPU on one side, memory and disk on the other, refreshed every 4 seconds.
-- **Shake to open the shelf.** Dragging files past the menu bar no longer opens the shelf. Give them a quick shake while dragging and it opens on that screen, even if the pill was hidden. Files held over a shelf that already has some light up its drop box.
-- **Monochrome.** A new colour that keeps the pill plain black, with no wash.
-- The Noise Cancellation chip shows only while sound goes to headphones.
-- Fixed the app's icon growing far too large when the card opened on the shelf or clipboard, or when switching back to the first tab.
-
-]]></description>
-            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.9/NotchANC-1.0.9.dmg" length="2740657" type="application/octet-stream" sparkle:edSignature="ZFqbBOTiFVEWkFxSD/dskXLTRDgUYXyIt2DDk3LE4hGpuZSu0HrkTLEZyznGtUHJOE1XLx7wWRDC+h1PH4F7Bg=="/>
         </item>
         <item>
             <title>1.0.5</title>
