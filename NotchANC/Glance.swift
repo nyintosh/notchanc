@@ -81,7 +81,7 @@ final class Glance: ObservableObject {
         readings += 1
     }
 
-    // Asked from the tile's own button, the first time the user wants it.
+    // Asked from the tile's own button, the first time the user wants it, or from Settings › Permissions.
     func askForCalendar() {
         store.requestFullAccessToEvents { [weak self] _, _ in
             DispatchQueue.main.async {
@@ -93,6 +93,12 @@ final class Glance: ObservableObject {
 
     // The next timed event in the coming day; one under way counts until it ends.
     private func readEvent() {
+        // Access given from Settings comes through another store; this one sees events only once reset.
+        let status = EKEventStore.authorizationStatus(for: .event)
+        if status != calendar {
+            calendar = status
+            if status == .fullAccess { store.reset() }
+        }
         guard calendar == .fullAccess else { return }
         let now = Date()
         let events = store.events(matching: store.predicateForEvents(withStart: now, end: now.addingTimeInterval(24 * 3600), calendars: nil))

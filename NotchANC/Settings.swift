@@ -1,6 +1,8 @@
 // Settings window: a sidebar of areas and, beside it, the chosen area's grouped rows. Everything is stored in
 // UserDefaults; AppDelegate and the pill apply changes as they land.
 
+import CoreBluetooth
+import EventKit
 import ServiceManagement
 import Sparkle
 import SwiftUI
@@ -11,9 +13,10 @@ final class SettingsWindow {
 
     init(updater: SPUUpdater) { self.updater = updater }
 
-    func show() {
+    // `pane` is the one it opens on when the window is first made.
+    func show(_ pane: Pane = .general) {
         if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(updater: updater)))
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(updater: updater, pane: pane)))
             w.styleMask = [.titled, .closable, .fullSizeContentView]
             w.title = "NotchANC Settings"
             w.isReleasedWhenClosed = false
@@ -25,8 +28,8 @@ final class SettingsWindow {
     }
 }
 
-private enum Pane: String, CaseIterable {
-    case general, pill, card, focus, about
+enum Pane: String, CaseIterable {
+    case general, pill, card, focus, permissions, about
 
     var title: String { rawValue.capitalized }
 
@@ -36,6 +39,7 @@ private enum Pane: String, CaseIterable {
         case .pill: "capsule.tophalf.filled"
         case .card: "rectangle.grid.1x2"
         case .focus: "moon.stars"
+        case .permissions: "hand.raised"
         case .about: "info.circle"
         }
     }
@@ -43,7 +47,7 @@ private enum Pane: String, CaseIterable {
 
 private struct SettingsView: View {
     let updater: SPUUpdater
-    @State private var pane = Pane.general
+    @State var pane: Pane
 
     var body: some View {
         NavigationSplitView {
@@ -58,6 +62,7 @@ private struct SettingsView: View {
                 case .pill: PillPane()
                 case .card: CardPane()
                 case .focus: FocusPane()
+                case .permissions: PermissionsPane()
                 case .about: AboutPane(updater: updater)
                 }
             }
@@ -338,6 +343,70 @@ private struct IconPicker: View {
                 .help(name)
                 .accessibilityLabel(name)
             }
+        }
+    }
+}
+
+// What the app may use, each with its state and a way to allow it. Shown on the first launch too, so it can all be
+// granted at once; the statuses are read again every second, since they change in System Settings.
+private struct PermissionsPane: View {
+    @AppStorage("askedAccessibility") private var askedAccessibility = false
+    @AppStorage("askedSystemAudio") private var askedSystemAudio = false
+    @State private var events = EKEventStore()
+    @State private var bluetooth: CBCentralManager?   // made only to ask; macOS asks when the first one is made
+    @State private var tap = AudioTap()
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in form }
+    }
+
+    private var form: some View {
+        Form {
+            Section {
+                row("Accessibility", "Pastes the copy you pick into the app in front.", anchor: "Privacy_Accessibility",
+                    allowed: AXIsProcessTrusted(), asked: askedAccessibility) {
+                    askedAccessibility = true
+                    _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary)
+                }
+                let calendar = EKEventStore.authorizationStatus(for: .event)
+                row("Calendar", "Shows your next event in the card.", anchor: "Privacy_Calendars",
+                    allowed: calendar == .fullAccess, asked: calendar != .notDetermined) {
+                    events.requestFullAccessToEvents { _, _ in }
+                }
+                let bluetooth = CBManager.authorization
+                row("Bluetooth", "Sees when headphones connect, and their battery.", anchor: "Privacy_Bluetooth",
+                    allowed: bluetooth == .allowedAlways, asked: bluetooth != .notDetermined) {
+                    self.bluetooth = CBCentralManager()
+                }
+                row("System Audio Recording", "Drives the visualizer from what's playing. Nothing is recorded.", anchor: "Privacy_AudioCapture",
+                    allowed: nil, asked: askedSystemAudio) {
+                    askedSystemAudio = true
+                    // Hearing the output for a moment is what makes macOS ask.
+                    tap.isRunning = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { tap.isRunning = false }
+                }
+            } footer: {
+                Text("macOS doesn't tell apps whether System Audio Recording is allowed; System Settings shows it.")
+            }
+        }
+    }
+
+    // `allowed` is nil where macOS gives no answer; such a row offers System Settings once asked.
+    private func row(_ title: String, _ reason: String, anchor: String, allowed: Bool?, asked: Bool, ask: @escaping () -> Void) -> some View {
+        LabeledContent {
+            if allowed == true {
+                Label("Allowed", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            } else if asked {
+                Button("Open System Settings") {
+                    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")!)
+                }
+            } else {
+                Button("Allow…", action: ask)
+            }
+        } label: {
+            Text(title)
+            Text(reason)
         }
     }
 }
