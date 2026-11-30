@@ -257,6 +257,17 @@ struct LayoutTests {
         #expect(l.open == NSRect(x: 1028 - 300, y: 1291, width: 600, height: 38))
     }
 
+    // Files carried here call the shelf: the notch and its reach, up to the top edge; not the menu bar beside it.
+    @Test func onBar() {
+        let l = PillLayout(screen: screen, topInset: 38,
+                           leftAux: NSRect(x: 0, y: 1291, width: 918, height: 38),
+                           rightAux: NSRect(x: 1138, y: 1291, width: 918, height: 38), barHeight: 24)
+        #expect(l.isOnBar(NSPoint(x: 1028, y: 1329)))
+        #expect(l.isOnBar(NSPoint(x: 918 - 52, y: 1291)))
+        #expect(!l.isOnBar(NSPoint(x: 800, y: 1310)))
+        #expect(!l.isOnBar(NSPoint(x: 1028, y: 1290)))
+    }
+
     @Test func island() {
         let l = PillLayout(screen: screen, topInset: 38,
                            leftAux: NSRect(x: 0, y: 1291, width: 978, height: 38),

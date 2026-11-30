@@ -106,6 +106,11 @@ struct PillLayout: Equatable {
         mouse.y >= screen.maxY - 2 && mouse.y <= screen.maxY && mouse.x >= screen.minX && mouse.x < screen.maxX
     }
 
+    // The pointer on the collapsed pill's spot, the cutout and its reach, up to the very top edge.
+    func isOnBar(_ mouse: NSPoint) -> Bool {
+        mouse.x >= bar.minX && mouse.x < bar.maxX && mouse.y >= bar.minY && mouse.y <= bar.maxY
+    }
+
     // Without a cutout the bar hugs what it holds: the icon, the text if any, and the mark on the right if any.
     static func barWidth(text: CGFloat?, trailing: CGFloat?) -> CGFloat {
         edge + icon + (text.map { gap + min($0, maxText) } ?? 0) + (trailing.map { gap + $0 } ?? 0) + edge
@@ -170,6 +175,7 @@ final class NotchOverlay {
 
     private var spaces: Any?
     private var motion: Any?
+    private var drags: [Any] = []
 
     init() {
         clipboard.start()   // copies are gathered whether or not a pill is showing
@@ -183,6 +189,10 @@ final class NotchOverlay {
         // Each pill reads Reduce Motion when it's made; turning it on or off makes them again.
         motion = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
                                                                     object: nil, queue: .main) { [weak self] _ in self?.refresh() }
+        // Drags are watched even with no pill up, so files carried to the notch or shaken can call the shelf.
+        drags = [NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDragged) { [weak self] _ in self?.hover() },
+                 NSEvent.addLocalMonitorForEvents(matching: .leftMouseDragged) { [weak self] e in self?.hover(); return e }]
+            .compactMap { $0 }
     }
 
     // How the system shows that an app is full screen on a display, split views included: without a cutout the
@@ -213,11 +223,11 @@ final class NotchOverlay {
     var menu: NSMenu?   // right-click menu, the same one the menu bar icon shows
     var onCommand: ((MediaCommand) -> Void)?
     var onOpen: (() -> Void)?   // clicking the player's icon or title
-    var onSummon: (() -> Void)?   // a shortcut or a shake wants the pill up, or no longer does
+    var onSummon: (() -> Void)?   // a shortcut, or files carried to a notch or shaken, want the pill up, or no longer do
     private(set) var summoned = false
     private var shake = Shake()
-    private var shook = false        // files being dragged were shaken: the shelf opens on the pointer's screen until the drag ends
-    private var shookUp = false      // and the shake brought the pill up, so the drag's end lets it go
+    private var shook = false        // files being dragged were shaken or reached a notch: the shelf opens on the pointer's screen until the drag ends
+    private var shookUp = false      // and that brought the pill up, so the drag's end lets it go
     var output = Output(name: "", headphones: false) {
         didSet { if output != oldValue { pills.forEach { $0.setOutput(output) } } }
     }
@@ -296,11 +306,9 @@ final class NotchOverlay {
             }
         }
         if monitors.isEmpty {
-            // Mouse monitors need no permission, and the pill keeps ignoring clicks. Drags count too,
-            // so a file carried to the pill opens it.
-            let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged]
-            monitors = [NSEvent.addGlobalMonitorForEvents(matching: moves) { [weak self] _ in self?.hover() },
-                        NSEvent.addLocalMonitorForEvents(matching: moves) { [weak self] e in self?.hover(); return e },
+            // Mouse monitors need no permission, and the pill keeps ignoring clicks. Drags have their own, always on.
+            monitors = [NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in self?.hover() },
+                        NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] e in self?.hover(); return e },
                         // A card opened by shortcut closes on Esc, or on a click anywhere else. ⌘K, and the keys of the
                         // Actions list while it's open, go to the card taking the keyboard.
                         NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] _ in
@@ -377,11 +385,12 @@ final class NotchOverlay {
     private func hover() {
         let mouse = NSEvent.mouseLocation
         // A drag in progress whose pasteboard holds files. The pill keeps out of its way, so every drag past the menu
-        // bar doesn't open it, until the files are shaken; then the shelf opens, ready for the drop.
+        // bar doesn't open it, until the files reach a notch or are shaken; then the shelf opens, ready for the drop.
         let carryingFiles = NSEvent.pressedMouseButtons & 1 != 0 && UserDefaults.standard.bool(forKey: CardPart.shelf.rawValue)
             && NSPasteboard(name: .drag).canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
         if carryingFiles {
-            if !shook, shake.add(mouse.x, at: ProcessInfo.processInfo.systemUptime) {
+            let onNotch = NSScreen.screens.contains { !hiddenDisplays.contains($0.uuid) && $0.pillLayout().isOnBar(mouse) }
+            if !shook, shake.add(mouse.x, at: ProcessInfo.processInfo.systemUptime) || onNotch {
                 shook = true
                 if !summoned {
                     summoned = true
@@ -405,7 +414,7 @@ final class NotchOverlay {
             // A timer that has rung shows it anyway, until the card is opened.
             p.setVisible(!p.inFullScreen || countdown.rang || called || PillLayout.isPushedToTop(mouse, of: p.screenFrame)
                          || (p.visible && (p.expanded || p.strip.contains(mouse) || p.hitRect.contains(mouse))))
-            // Unshaken files pass over the pill to whatever is under it; shaken ones keep the shelf open until dropped.
+            // Other files pass over the pill to whatever is under it; called ones keep the shelf open until dropped.
             let inside = called || (p.visible && p.hitRect.contains(mouse) && !(carryingFiles && !p.expanded))
             // Clicks pass through to the menu bar, except while the pointer is on the pill (buttons, right-click menu).
             if p.window.ignoresMouseEvents == inside { p.window.ignoresMouseEvents = !inside }
