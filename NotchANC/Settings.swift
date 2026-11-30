@@ -13,13 +13,29 @@ final class SettingsWindow {
 
     init(updater: SPUUpdater) { self.updater = updater }
 
-    // `pane` is the one it opens on when the window is first made.
+    // `pane` is the one it opens on when the window is first made. The sidebar is AppKit's own split view item, so
+    // it looks and behaves as the system's settings sidebars do (floating glass on macOS 26 and later).
     func show(_ pane: Pane = .general) {
         if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(updater: updater, pane: pane)))
+            let choice = PaneChoice(pane)
+            let sidebar = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: SettingsSidebar(choice: choice)))
+            sidebar.canCollapse = false
+            sidebar.minimumThickness = Self.sidebarWidth
+            sidebar.maximumThickness = Self.sidebarWidth
+            let detail = NSSplitViewItem(viewController: NSHostingController(rootView: SettingsDetail(choice: choice, updater: updater)))
+            detail.titlebarSeparatorStyle = .none
+            let split = NSSplitViewController()
+            split.splitViewItems = [sidebar, detail]
+            let w = NSWindow(contentViewController: split)
             w.styleMask = [.titled, .closable, .fullSizeContentView]
-            w.title = "NotchANC Settings"
+            // No toolbar: there is nothing to put in it, and its empty band would sit over every pane. Each pane opens
+            // with its own header instead, as in System Settings.
+            w.titleVisibility = .hidden
+            w.titlebarAppearsTransparent = true
+            w.setContentSize(Self.size)
             w.isReleasedWhenClosed = false
+            choice.onChange = { [weak w] in w?.title = $0.title }
+            w.title = pane.title
             window = w
         }
         // Opens in the middle of the pointer's screen; an open window stays where it is.
@@ -27,6 +43,17 @@ final class SettingsWindow {
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
     }
+
+    static let sidebarWidth: CGFloat = 200
+    static let size = NSSize(width: 700, height: 600)
+}
+
+// The chosen pane, shared by the sidebar and the pane beside it; the window's title follows it.
+private final class PaneChoice: ObservableObject {
+    @Published var pane: Pane { didSet { onChange?(pane) } }
+    var onChange: ((Pane) -> Void)?
+
+    init(_ pane: Pane) { self.pane = pane }
 }
 
 enum Pane: String, CaseIterable {
@@ -36,41 +63,113 @@ enum Pane: String, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .general: "gearshape"
-        case .pill: "capsule.tophalf.filled"
-        case .card: "rectangle.grid.1x2"
-        case .focus: "moon.stars"
-        case .permissions: "hand.raised"
-        case .about: "info.circle"
+        case .general: "gearshape.fill"
+        case .pill: "rectangle.topthird.inset.filled"
+        case .card: "rectangle.grid.1x2.fill"
+        case .focus: "moon.stars.fill"
+        case .permissions: "hand.raised.fill"
+        case .about: "info.circle.fill"
+        }
+    }
+
+    // Under the pane's name in its header.
+    var summary: String {
+        switch self {
+        case .general: "How NotchANC reads your AirPods, starts and updates, and shows in the menu bar."
+        case .pill: "The colour and icon of each state, and the displays that show the pill."
+        case .card: "What the card holds when the pill opens: status, tiles, tabs and their shortcuts."
+        case .focus: "The quick timer's lengths, and a focus session that can run your Shortcuts."
+        case .permissions: "What NotchANC may use on your Mac, and what each is for."
+        case .about: ""
+        }
+    }
+
+    // Each pane's icon is a white symbol on its own colour, as in System Settings.
+    var color: Color {
+        switch self {
+        case .general, .about: .gray
+        case .pill: .orange
+        case .card: .teal
+        case .focus: .indigo
+        case .permissions: .blue
+        }
+    }
+
+    // The app's own panes sit in a group under its name, after the ones that set up the pill.
+    static let setup: [Pane] = [.general, .pill, .card, .focus]
+    static let app: [Pane] = [.permissions, .about]
+}
+
+private struct PaneIcon: View {
+    let pane: Pane
+    var size: CGFloat = 20
+
+    var body: some View {
+        Image(systemName: pane.symbol)
+            .font(.system(size: size * 0.55, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(pane.color.gradient, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+    }
+}
+
+// The top of a pane, as System Settings opens each of its panes: the icon, the name and what the pane is for.
+private struct PaneHeader: View {
+    let pane: Pane
+
+    var body: some View {
+        Section {
+            VStack(spacing: 6) {
+                PaneIcon(pane: pane, size: 44)
+                Text(pane.title).font(.title2.weight(.bold))
+                Text(pane.summary).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
         }
     }
 }
 
-private struct SettingsView: View {
-    let updater: SPUUpdater
-    @State var pane: Pane
+private struct SettingsSidebar: View {
+    @ObservedObject var choice: PaneChoice
 
     var body: some View {
-        NavigationSplitView {
-            List(Pane.allCases, id: \.self, selection: Binding(get: { pane }, set: { pane = $0 ?? pane })) {
-                Label($0.title, systemImage: $0.symbol)
+        List(selection: Binding(get: { choice.pane }, set: { choice.pane = $0 ?? choice.pane })) {
+            Section {
+                ForEach(Pane.setup, id: \.self) { row($0) }
             }
-            .navigationSplitViewColumnWidth(170)
-        } detail: {
-            Group {
-                switch pane {
-                case .general: GeneralPane(updater: updater)
-                case .pill: PillPane()
-                case .card: CardPane()
-                case .focus: FocusPane()
-                case .permissions: PermissionsPane()
-                case .about: AboutPane(updater: updater)
-                }
+            Section("NotchANC") {
+                ForEach(Pane.app, id: \.self) { row($0) }
             }
-            .formStyle(.grouped)
-            .navigationTitle(pane.title)
         }
-        .frame(width: 720, height: 470)
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)   // the split view's own sidebar material shows through
+    }
+
+    private func row(_ pane: Pane) -> some View {
+        Label { Text(pane.title) } icon: { PaneIcon(pane: pane) }
+    }
+}
+
+private struct SettingsDetail: View {
+    @ObservedObject var choice: PaneChoice
+    let updater: SPUUpdater
+
+    var body: some View {
+        Group {
+            switch choice.pane {
+            case .general: GeneralPane(updater: updater)
+            case .pill: PillPane()
+            case .card: CardPane()
+            case .focus: FocusPane()
+            case .permissions: PermissionsPane()
+            case .about: AboutPane(updater: updater)
+            }
+        }
+        .formStyle(.grouped)
+        // Up to the window's top edge, the form's own inset above the header: with no toolbar, the title bar's
+        // height would only leave a blank band.
+        .ignoresSafeArea(.container, edges: .top)
     }
 }
 
@@ -89,8 +188,11 @@ private struct GeneralPane: View {
 
     var body: some View {
         Form {
-            Section {
+            PaneHeader(pane: .general)
+            Section("AirPods") {
                 Toggle("Read the mode from AirPods", isOn: $automatic)
+            }
+            Section("System") {
                 Toggle("Open at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, on in
                         guard on != (SMAppService.mainApp.status == .enabled) else { return }
@@ -100,17 +202,19 @@ private struct GeneralPane: View {
                 Toggle("Check for updates automatically", isOn: $autoUpdate)
                     .onChange(of: autoUpdate) { _, on in updater.automaticallyChecksForUpdates = on }
             }
-            Section("Menu bar icon") {
-                VStack(alignment: .leading, spacing: 6) {
+            Section {
+                LabeledContent("Icon") {
                     IconPicker(selection: $menuBarIcon, icons: menuBarIcons, tint: .primary)
                         .disabled(hideIcon)
-                    Text("While Noise Cancellation is on, it shows your Noise Cancellation icon.")
-                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Toggle(isOn: $hideIcon) {
                     Text("Hide menu bar icon")
                     Text("Open NotchANC again to show this window.")
                 }
+            } header: {
+                Text("Menu bar icon")
+            } footer: {
+                Text("While Noise Cancellation is on, it shows your Noise Cancellation icon.")
             }
         }
     }
@@ -123,6 +227,7 @@ private struct PillPane: View {
 
     var body: some View {
         Form {
+            PaneHeader(pane: .pill)
             Section(PillMode.anc.label) {
                 StyleEditor(mode: .anc)
             }
@@ -165,6 +270,7 @@ private struct CardPane: View {
 
     var body: some View {
         Form {
+            PaneHeader(pane: .card)
             Section("Status") {
                 Toggle("Headphones battery", isOn: $headphones)
             }
@@ -255,10 +361,11 @@ private struct FocusPane: View {
 
     var body: some View {
         Form {
+            PaneHeader(pane: .focus)
             Section("Timer") {
-                Stepper("First: \(first) minutes", value: $first, in: Countdown.presetRange)
-                Stepper("Second: \(second) minutes", value: $second, in: Countdown.presetRange)
-                Stepper("Third: \(third) minutes", value: $third, in: Countdown.presetRange)
+                LabeledContent("First") { Stepper("\(first) minutes", value: $first, in: Countdown.presetRange) }
+                LabeledContent("Second") { Stepper("\(second) minutes", value: $second, in: Countdown.presetRange) }
+                LabeledContent("Third") { Stepper("\(third) minutes", value: $third, in: Countdown.presetRange) }
             }
             Section {
                 Picker("Length", selection: $focusMinutes) {
@@ -297,10 +404,15 @@ private struct StyleEditor: View {
         _icon = AppStorage(wrappedValue: mode.defaults[mode.iconKey] as! String, mode.iconKey)
     }
 
+    @Environment(\.colorScheme) private var scheme
     private var tint: Color { Color(nsColor: NSColor(hex: color) ?? .systemOrange) }
+    // The icons in the state's colour; a grey (Monochrome) would vanish on a light window, so it takes the text's colour.
+    private var mark: Color {
+        NSColor(hex: color)?.usingColorSpace(.sRGB)?.saturationComponent == 0 && scheme == .light ? .primary : tint
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        LabeledContent("Colour") {
             HStack(spacing: 8) {
                 ForEach(presets, id: \.hex) { preset in
                     Button { color = preset.hex } label: {
@@ -318,7 +430,9 @@ private struct StyleEditor: View {
                     .labelsHidden()
                     .help("Any color")
             }
-            IconPicker(selection: $icon, icons: mode.icons, tint: tint)
+        }
+        LabeledContent("Icon") {
+            IconPicker(selection: $icon, icons: mode.icons, tint: mark)
         }
     }
 }
@@ -352,7 +466,7 @@ private struct IconPicker: View {
 // granted at once; the statuses are read again every second, since they change in System Settings.
 private struct PermissionsPane: View {
     @AppStorage("askedAccessibility") private var askedAccessibility = false
-    @AppStorage("askedSystemAudio") private var askedSystemAudio = false
+    @AppStorage(AudioTap.askedKey) private var askedSystemAudio = false
     @State private var events = EKEventStore()
     @State private var bluetooth: CBCentralManager?   // made only to ask; macOS asks when the first one is made
     @State private var tap = AudioTap()
@@ -363,6 +477,7 @@ private struct PermissionsPane: View {
 
     private var form: some View {
         Form {
+            PaneHeader(pane: .permissions)
             Section {
                 row("Accessibility", "Pastes the copy you pick into the app in front.", anchor: "Privacy_Accessibility",
                     allowed: AXIsProcessTrusted(), asked: askedAccessibility) {
@@ -386,6 +501,8 @@ private struct PermissionsPane: View {
                     tap.isRunning = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { tap.isRunning = false }
                 }
+            } header: {
+                Text("Privacy")
             } footer: {
                 Text("macOS doesn't tell apps whether System Audio Recording is allowed; System Settings shows it.")
             }
@@ -415,16 +532,30 @@ private struct PermissionsPane: View {
 private struct AboutPane: View {
     let updater: SPUUpdater
     private let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    private let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    private static let source = URL(string: "https://github.com/nyintosh/notchanc")!
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
-            Text("NotchANC").font(.title2.bold())
-            Text("Version \(version)").foregroundStyle(.secondary)
-            Link("github.com/nyintosh/notchanc", destination: URL(string: "https://github.com/nyintosh/notchanc")!)
-            Button("Check for Updates…") { updater.checkForUpdates() }
-                .padding(.top, 8)
+        Form {
+            Section {
+                VStack(spacing: 6) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
+                    Text("NotchANC").font(.title2.weight(.semibold))
+                    Text("See at a glance when your AirPods are blocking out the world.").font(.callout).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+            Section {
+                LabeledContent("Version", value: "\(version) (\(build))")
+                LabeledContent("Updates") {
+                    Button("Check for Updates…") { updater.checkForUpdates() }
+                }
+                LabeledContent("Source code") {
+                    Link("GitHub", destination: Self.source)
+                }
+                LabeledContent("License", value: "MIT")
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

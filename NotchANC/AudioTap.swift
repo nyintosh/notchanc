@@ -8,6 +8,7 @@ import Foundation
 
 final class AudioTap: ObservableObject {
     static let bands = 5
+    static let askedKey = "askedSystemAudio"   // macOS asks for System Audio Recording the first time a tap starts
     @Published private(set) var levels = [Float](repeating: 0, count: bands)   // 0…1, low to high
 
     var isRunning = false {
@@ -50,6 +51,7 @@ final class AudioTap: ObservableObject {
         guard AudioDeviceCreateIOProcIDWithBlock(&proc, device, queue, { [weak self] _, input, _, _, _ in
             self?.consume(input)
         }) == noErr, AudioDeviceStart(device, proc) == noErr else { return stop() }
+        if !UserDefaults.standard.bool(forKey: Self.askedKey) { UserDefaults.standard.set(true, forKey: Self.askedKey) }
     }
 
     private func stop() {
