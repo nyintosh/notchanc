@@ -1931,10 +1931,11 @@ private struct ShelfView: View {
                 EmptySlot(symbol: "tray.and.arrow.down", title: "Drop files here",
                           detail: "They stay where they are. Drag one out to use it.", lit: dropping, tint: tint)
             } else if dropping {
-                // Files held over a shelf that has some: the empty shelf's box, lit, in place of the files.
+                // Files held over a shelf that has some: the empty shelf's box, lit, in place of the files, filling their
+                // room down to the card's bottom margin, since the footer gives way while they're held.
                 EmptySlot(symbol: "tray.and.arrow.down", title: "Drop to add",
                           detail: "They stay where they are. Drag one out to use it.", lit: true, tint: tint)
-                    .frame(height: Pill.emptySlot)
+                    .frame(height: PillLayout.clipList + Pill.underRows - PillView.margin)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else if found.isEmpty {
                 noMatches(query)
