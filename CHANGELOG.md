@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.0.10]
+- **Drop files on the notch.** Drag files to the notch and the shelf opens, even when the pill is hidden. A quick shake still opens it anywhere.
+- **Permissions in one place.** The first launch opens Settings on a new Permissions pane that shows what NotchANC may use, why, and lets you allow each in one go.
+- **Liquid Glass.** On macOS 26 and later the open card sits on the system's glass, in a dark panel that stays readable over anything and keeps your state's colour.
+- **New Settings.** A sidebar with an icon for each pane, a header on every pane, labelled rows, and a proper About page.
+- **Clearer previews.** The shelf's and clipboard's preview shows the item larger, with its name and details under it. Files held over a full shelf get a drop box that fills the space.
+- Settings and Quick Look now open in the middle of the display the pointer is on.
+- Fixed the pill staying up, or showing and hiding over and over, with no headphones connected: it read old or other devices' AirPods lines from the system log.
+- Fixed your Monochrome colour disappearing in Settings in light mode.
+
 ## [1.0.9]
 - **Useful when nothing plays.** The idle pill shows how busy the Mac is: CPU and GPU on one side, memory and disk on the other, refreshed every 4 seconds.
 - **Shake to open the shelf.** Dragging files past the menu bar no longer opens the shelf. Give them a quick shake while dragging and it opens on that screen, even if the pill was hidden. Files held over a shelf that already has some light up its drop box.
