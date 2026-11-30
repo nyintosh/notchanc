@@ -927,6 +927,7 @@ private struct PillView: View {
     @AppStorage(CardPart.shelf.rawValue) private var showsShelf = true
     @AppStorage(CardPart.clipboard.rawValue) private var showsClipboard = true
     @Namespace private var space
+    @Environment(\.colorScheme) private var scheme   // the system's light or dark mode
     @State private var opening = false   // the press on the icon and title, which the travelling icon follows too
 
     private var open: Bool { state.expanded }
@@ -937,6 +938,36 @@ private struct PillView: View {
     // A grey, Monochrome among them, washes nothing: the pill stays black with a plain edge.
     private var grey: Bool { color.usingColorSpace(.sRGB)?.saturationComponent == 0 }
     private var wash: Color { grey ? .clear : tint }
+    // The card is open as Liquid Glass (macOS 26 and later), which takes the place of the wash and the edge.
+    private var glassCard: Bool {
+        guard open else { return false }
+        if #available(macOS 26, *) { return true } else { return false }
+    }
+
+    // The open card follows the system's light or dark mode on macOS 26 and later, as notifications do; before it,
+    // it is black, so always dark.
+    private var cardScheme: ColorScheme {
+        if #available(macOS 26, *) { return scheme } else { return .dark }
+    }
+
+    // The card's ground on macOS 26 and later, after the system's own panels (the Apps view in Spotlight): nearly
+    // opaque, so its pieces stand out whatever is behind it, with a hint of the glass under it.
+    static func panel(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.15, green: 0.16, blue: 0.157).opacity(0.92) : Color(red: 0.95, green: 0.95, blue: 0.95).opacity(0.92)
+    }
+
+    // The state's colour for marks inside the card; a grey (Monochrome) would vanish on a light card, so it takes the
+    // text's colour there.
+    private var mark: Color { grey && cardScheme == .light ? .primary : tint }
+
+    // Black over the notch's height, then an eased fade into the glass, so no band shows under the chips; on a light
+    // card a long fade would smear grey, so it ends within a few points.
+    static func notchFade(bar: CGFloat, total: CGFloat, light: Bool) -> [Gradient.Stop] {
+        let fade: [(below: CGFloat, alpha: Double)] = light ? [(0, 1), (3, 0.4), (8, 0)]
+            : [(0, 1), (10, 0.75), (22, 0.4), (36, 0.12), (48, 0)]
+        return [.init(color: .black, location: 0)]
+            + fade.map { .init(color: .black.opacity($0.alpha), location: min(1, (bar + $0.below) / total)) }
+    }
     private var edge: Color { grey ? .white.opacity(0.5) : tint }
 
     var body: some View {
@@ -947,9 +978,21 @@ private struct PillView: View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
         ZStack(alignment: .top) {
             // The card keeps its final size and the growing pill uncovers it, so nothing reflows mid-motion.
-            shape.fill(.black)
+            // On macOS 26 and later the open card is the system's Liquid Glass, as notifications are, holding the
+            // state's colour, black where it meets the notch; the collapsed pill stays black with its wash and edge.
+            ZStack {
+                if #available(macOS 26, *) {
+                    shape.fill(Self.panel(cardScheme))
+                        .glassEffect(.regular, in: shape)
+                        .overlay { LinearGradient(stops: Self.notchFade(bar: h, total: h + card, light: cardScheme == .light), startPoint: .top, endPoint: .bottom) }
+                        .environment(\.colorScheme, cardScheme)
+                    shape.fill(.black).opacity(open ? 0 : 1)
+                } else {
+                    shape.fill(.black)
+                }
+            }
                 .frame(width: width, height: h + (open ? card : 0))
-                .overlay { LinearGradient(colors: [.clear, wash.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom) }
+                .overlay { LinearGradient(colors: [.clear, wash.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom).opacity(glassCard ? 0 : 1) }
                 .overlay(alignment: .bottom) {
                     // The countdown has the visualizer's place, so the sound shows as a glow along the lower edge.
                     if playing, countdown.session != nil, !open, !reduceMotion {
@@ -958,6 +1001,7 @@ private struct PillView: View {
                 }
                 .overlay(alignment: .top) {
                     self.card
+                        .environment(\.colorScheme, cardScheme)
                         .frame(width: layout.open.width, height: card)
                         .padding(.top, h)
                         .opacity(open ? 1 : 0)
@@ -969,6 +1013,7 @@ private struct PillView: View {
                 .overlay {
                     shape.stroke(LinearGradient(colors: [.clear, edge.opacity(idle ? 0.14 : 0.28)], startPoint: .top, endPoint: .bottom),
                                  lineWidth: 1)
+                        .opacity(glassCard ? 0 : 1)   // glass draws its own rim
                 }
                 .overlay {
                     // A timer that has rung: the colour breathes for a minute, then holds, until the card is opened;
@@ -990,10 +1035,11 @@ private struct PillView: View {
             // Outside the card's clip, so on a short card it can reach up over the chips. Its bottom sits just above
             // the footer's Actions button, at the card's right margin.
             if open, let menu = state.menu {
-                ActionList(groups: menu, query: state.menuQuery, index: $state.menuIndex, tint: tint) { action in
+                ActionList(groups: menu, query: state.menuQuery, index: $state.menuIndex, tint: mark) { action in
                     state.menu = nil
                     action.run()
                 }
+                .environment(\.colorScheme, cardScheme)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     withAnimation(reduceMotion ? nil : Self.open) { state.menuHeight = height }
                 }
@@ -1165,7 +1211,7 @@ private struct PillView: View {
                 tabs
             }
             .frame(height: Pill.chips)
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1)
             switch state.tab {
             case .now:
                 if let track = state.track {
@@ -1173,16 +1219,16 @@ private struct PillView: View {
                 } else {
                     Color.clear.frame(height: Pill.tilesGap)
                 }
-                Tiles(glance: glance, countdown: countdown, tint: tint, reduceMotion: reduceMotion)
+                Tiles(glance: glance, countdown: countdown, tint: mark, reduceMotion: reduceMotion)
                     .frame(height: Pill.tiles, alignment: .top)
             case .shelf:
                 ShelfView(shelf: shelf, query: $state.query, selection: $state.selection, held: state.held, focus: state.focus,
-                          actions: state.actions, menu: $state.menu, pressed: state.pressed, dropping: dropping, tint: tint, reduceMotion: reduceMotion, onDismiss: onDismiss)
+                          actions: state.actions, menu: $state.menu, pressed: state.pressed, dropping: dropping, tint: mark, reduceMotion: reduceMotion, onDismiss: onDismiss)
                     .frame(height: tabHeight)
             case .clipboard:
                 ClipboardView(clipboard: clipboard, query: $state.query, selection: $state.selection, held: state.held,
                               focus: state.focus, actions: state.actions, menu: $state.menu, pressed: state.pressed,
-                              canPaste: state.canPaste, tint: tint, reduceMotion: reduceMotion,
+                              canPaste: state.canPaste, tint: mark, reduceMotion: reduceMotion,
                               onPaste: onPaste, onDismiss: onDismiss)
                     .frame(height: tabHeight)
             }
@@ -1208,9 +1254,9 @@ private struct PillView: View {
                 } label: {
                     Image(systemName: tab.symbol)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(state.tab == tab ? tint : .white.opacity(0.4))
+                        .foregroundStyle(state.tab == tab ? mark : Color.primary.opacity(0.4))
                         .frame(width: 32, height: 26)
-                        .background(state.tab == tab ? tint.opacity(0.2) : .clear, in: Capsule())
+                        .background(state.tab == tab ? mark.opacity(0.2) : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -1239,20 +1285,20 @@ private struct PillView: View {
             icon()
             Text(text)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(on ? 0.95 : 0.6))
+                .foregroundStyle(Color.primary.opacity(on ? 0.95 : 0.8))
                 .lineLimit(1)
             trailing()
         }
         .padding(.leading, 4)
         .padding(.trailing, 10)
         .frame(height: 26)
-        .background(on ? tint.opacity(0.2) : Color.white.opacity(0.07), in: Capsule())
+        .background(on ? mark.opacity(0.2) : Color.primary.opacity(0.07), in: Capsule())
     }
 
     private func chipIcon(_ symbol: String) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.7))
+            .foregroundStyle(Color.primary.opacity(0.7))
             .frame(width: PillLayout.icon, height: 18)
     }
 
@@ -1269,7 +1315,7 @@ private struct PillView: View {
                         if !track.artist.isEmpty {   // a browser tab often names no artist; no empty line then
                             Text(track.artist)
                                 .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.7))
+                                .foregroundStyle(Color.primary.opacity(0.7))
                                 .lineLimit(1)
                         }
                         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -1303,16 +1349,16 @@ private struct PillView: View {
             let p = min(max(position, 0), duration)
             HStack(spacing: 8) {
                 Text(Self.time(p))
-                Capsule().fill(.white.opacity(0.1))
+                Capsule().fill(Color.primary.opacity(0.1))
                     .overlay(alignment: .leading) {
-                        GeometryReader { g in Capsule().fill(.white).frame(width: g.size.width * p / duration) }
+                        GeometryReader { g in Capsule().fill(Color.primary).frame(width: g.size.width * p / duration) }
                     }
                     .frame(height: 3)
                     .animation(reduceMotion || !track.playing ? nil : .linear(duration: 1), value: p)   // glides between ticks
                 Text("-" + Self.time(duration - p))
             }
             .font(.system(size: 10, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.5))
+            .foregroundStyle(Color.primary.opacity(0.65))
         }
     }
 
@@ -1321,7 +1367,7 @@ private struct PillView: View {
     }
 
     private func glyph(_ symbol: String, size: CGFloat) -> some View {
-        Image(systemName: symbol).font(.system(size: size, weight: .semibold)).foregroundStyle(.white)
+        Image(systemName: symbol).font(.system(size: size, weight: .semibold)).foregroundStyle(Color.primary)
     }
 
     // One icon becoming the other: the leaving one shrinks far and blurs as the new one grows in its place.
@@ -1382,7 +1428,7 @@ private struct HeadphonesBattery: View {
                 Text("\(level)%")
             }
             .font(.system(size: 11, weight: .medium).monospacedDigit())
-            .foregroundStyle(.white.opacity(0.6))
+            .foregroundStyle(Color.primary.opacity(0.8))
             .padding(.leading, 2)
             .help(headphones.charger.map { "\(headphones.name), case \($0)%" } ?? headphones.name)
             .accessibilityElement(children: .ignore)
@@ -1408,17 +1454,17 @@ private struct EmptySlot: View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(lit ? tint : .white.opacity(0.5))
+                .foregroundStyle(lit ? tint : Color.primary.opacity(0.5))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.5))
+                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.primary.opacity(0.85))
+                Text(detail).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.primary.opacity(0.65))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background((lit ? tint.opacity(0.12) : Color.white.opacity(0.03)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background((lit ? tint.opacity(0.12) : Color.primary.opacity(0.03)), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(lit ? tint : Color.white.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                .strokeBorder(lit ? tint : Color.primary.opacity(0.22), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
         }
         .accessibilityElement(children: .combine)
     }
@@ -1443,11 +1489,11 @@ private struct TabTools: View {
     var body: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                Image(systemName: "magnifyingglass").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.primary.opacity(0.5))
                 TextField(prompt, text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Color.primary)
                     .focused($focused)
                     .onSubmit(submit)
                     .onKeyPress(.downArrow) { move(1) }
@@ -1456,7 +1502,7 @@ private struct TabTools: View {
                     .onChange(of: focus, initial: true) { if focus > 0 { DispatchQueue.main.async { focused = true } } }
                 if !query.isEmpty {
                     Button { query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Color.primary.opacity(0.5))
                     }
                     .buttonStyle(Press(reduceMotion: reduceMotion))
                     .accessibilityLabel("Clear search")
@@ -1464,24 +1510,23 @@ private struct TabTools: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(.white.opacity(0.08), in: Capsule())
+            .background(Color.primary.opacity(0.08), in: Capsule())
             .disabled(nothingToSearch)
             Button {
                 withAnimation(reduceMotion ? nil : PillView.open, action)
             } label: {
                 Text(remove)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Color.primary.opacity(0.85))
                     .padding(.horizontal, 10)
                     .frame(height: 26)
-                    .background(.white.opacity(0.1), in: Capsule())
+                    .background(Color.primary.opacity(0.1), in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(Press(reduceMotion: reduceMotion))
             .disabled(nothingToRemove)
             .opacity(nothingToRemove ? 0.4 : 1)
         }
-        .environment(\.colorScheme, .dark)   // the pill is always dark, whatever the system wears
     }
 
     private func move(_ step: Int) -> KeyPress.Result {
@@ -1556,9 +1601,9 @@ private struct Keycaps: View {
             ForEach(keys, id: \.self) { key in
                 Text(key)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(Color.primary.opacity(0.7))
                     .frame(minWidth: 16, minHeight: 16)
-                    .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(Color.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
         }
     }
@@ -1567,6 +1612,7 @@ private struct Keycaps: View {
 // The bar under the shelf's and the clipboard's content: the main action and Actions, each with its keys, so the
 // keyboard's options are in sight and the mouse can reach them too.
 private struct TabFooter: View {
+    @Environment(\.colorScheme) private var scheme
     let primary: String
     let trigger: Int   // bumped by ⌘K
     @Binding var menu: [[TabAction]]?
@@ -1585,12 +1631,16 @@ private struct TabFooter: View {
         .padding(.horizontal, PillView.margin)
         .frame(height: Pill.footer)
         .background {
-            ZStack {
-                Blur()
-                Color.black.opacity(0.35)   // as dark as the card, so only what passes under it shows
+            if #available(macOS 26, *) {
+                PillView.panel(scheme)   // the card's own ground, so the list passes under it unseen
+            } else {
+                ZStack {
+                    Blur()
+                    Color.black.opacity(0.35)   // as dark as the card, so only what passes under it shows
+                }
             }
         }
-        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
+        .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1) }
         .onChange(of: trigger, toggle)
         .onChange(of: pressed) {
             guard let pressed, let action = actions().joined().first(where: { $0.key == pressed.key }) else { return }
@@ -1609,14 +1659,14 @@ private struct TabFooter: View {
             HStack(spacing: 6) {
                 Text(title)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(Color.primary.opacity(0.85))
                     .lineLimit(1)
                 Keycaps(keys: keys)
             }
             .padding(.leading, 10)
             .padding(.trailing, 5)
             .frame(height: 26)
-            .background(.white.opacity(0.08), in: Capsule())
+            .background(Color.primary.opacity(0.08), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -1661,13 +1711,13 @@ private struct ActionList: View {
             if groups.isEmpty {
                 Text("No actions")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.5))
+                    .foregroundStyle(Color.primary.opacity(0.5))
                     .padding(.horizontal, 8)
                     .frame(height: 26)
             }
             ForEach(groups.indices, id: \.self) { group in
                 if group > 0 {
-                    Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.horizontal, 6).padding(.vertical, 3)
+                    Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, 6).padding(.vertical, 3)
                 }
                 ForEach(groups[group]) { action in
                     let at = all.firstIndex { $0.id == action.id } ?? 0
@@ -1678,7 +1728,7 @@ private struct ActionList: View {
                             Spacer(minLength: 0)
                             if let key = action.key { Keycaps(keys: key.caps) }
                         }
-                        .foregroundStyle(action.destructive ? Color(nsColor: .systemRed) : .white.opacity(0.9))
+                        .foregroundStyle(action.destructive ? Color(nsColor: .systemRed) : Color.primary.opacity(0.9))
                         .padding(.horizontal, 8)
                         .frame(height: 26)
                         .background(at == index ? tint.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -1689,7 +1739,7 @@ private struct ActionList: View {
                     .onHover { if $0 { index = at } }
                 }
             }
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 1).padding(.horizontal, -5).padding(.top, 3)
+            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, -5).padding(.top, 3)
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 10, weight: .semibold)).opacity(0.5)
                 Text(query.isEmpty ? "Search actions…" : query)
@@ -1697,16 +1747,22 @@ private struct ActionList: View {
                     .opacity(query.isEmpty ? 0.4 : 0.9)
                     .lineLimit(1)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.primary)
             .padding(.horizontal, 8)
             .frame(height: 26)
         }
         .padding(5)
         .frame(width: Self.width)
-        .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.1), lineWidth: 1) }
+        .background {
+            // A menu's own thick material on macOS 26 and later, so it reads over the glass card; solid before it.
+            if #available(macOS 26, *) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.thickMaterial)
+            } else {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(white: 0.13))
+            }
+        }
+        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.1), lineWidth: 1) }
         .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
-        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -1718,13 +1774,13 @@ private struct PreviewPane<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
+            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1)
             VStack(spacing: 3) {
                 ForEach(facts, id: \.name) { fact in
                     HStack(spacing: 8) {
-                        Text(fact.name).foregroundStyle(.white.opacity(0.45))
+                        Text(fact.name).foregroundStyle(Color.primary.opacity(0.65))
                         Spacer(minLength: 0)
-                        Text(fact.value).foregroundStyle(.white.opacity(0.85)).lineLimit(1).truncationMode(.middle)
+                        Text(fact.value).foregroundStyle(Color.primary.opacity(0.85)).lineLimit(1).truncationMode(.middle)
                     }
                 }
             }
@@ -1733,7 +1789,7 @@ private struct PreviewPane<Content: View>: View {
         .padding(10)
         .frame(width: Pill.previewWidth)
         .frame(maxHeight: .infinity)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -1756,19 +1812,19 @@ private struct CopyPreview: View {
                     }
                 case .color(let color):
                     Circle().fill(Color(nsColor: color)).frame(width: 64, height: 64)
-                        .overlay { Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1) }
+                        .overlay { Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1) }
                 case .link:
                     VStack(spacing: 8) {
                         Image(systemName: "globe").font(.system(size: 28, weight: .light)).foregroundStyle(tint)
-                        Text(copy.text).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+                        Text(copy.text).font(.system(size: 11, weight: .medium)).foregroundStyle(Color.primary.opacity(0.85))
                             .multilineTextAlignment(.center).lineLimit(4)
                     }
                 case .files:
-                    Image(systemName: "doc.on.doc").font(.system(size: 28, weight: .light)).foregroundStyle(.white.opacity(0.6))
+                    Image(systemName: "doc.on.doc").font(.system(size: 28, weight: .light)).foregroundStyle(Color.primary.opacity(0.6))
                 case .rich, .text:
                     Text(styled ?? AttributedString(String(copy.text.prefix(600))))
                         .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .foregroundStyle(Color.primary.opacity(0.85))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .clipped()
                 }
@@ -1834,7 +1890,7 @@ private struct FilePreview: View {
 private func noMatches(_ query: String) -> some View {
     Text("Nothing matches “\(query)”")
         .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(Color.primary.opacity(0.65))
         .lineLimit(1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 }
@@ -1893,14 +1949,14 @@ private struct ShelfView: View {
                                             Image(nsImage: NSWorkspace.shared.icon(forFile: file.path)).resizable().frame(width: 44, height: 44)
                                             Text(file.lastPathComponent)
                                                 .font(.system(size: 10, weight: .medium))
-                                                .foregroundStyle(.white.opacity(0.8))
+                                                .foregroundStyle(Color.primary.opacity(0.8))
                                                 .lineLimit(1)
                                                 .truncationMode(.middle)
                                         }
                                         .padding(.horizontal, 6)
                                         .frame(maxWidth: .infinity)
                                         .frame(height: 84)
-                                        .background(file == chosen || (menu != nil && file == target) ? tint.opacity(0.22) : .white.opacity(0.06),
+                                        .background(file == chosen || (menu != nil && file == target) ? tint.opacity(0.22) : Color.primary.opacity(0.06),
                                                     in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                     }
                                     .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -1910,7 +1966,7 @@ private struct ShelfView: View {
                                         Button { preview(file) } label: {
                                             Image(systemName: "eye.circle.fill")
                                                 .font(.system(size: 12))
-                                                .foregroundStyle(.white.opacity(0.5))
+                                                .foregroundStyle(Color.primary.opacity(0.5))
                                                 .frame(width: 22, height: 22)
                                         }
                                         .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -1920,7 +1976,7 @@ private struct ShelfView: View {
                                         Button { shelf.remove(file) } label: {
                                             Image(systemName: "xmark.circle.fill")
                                                 .font(.system(size: 12))
-                                                .foregroundStyle(.white.opacity(0.5))
+                                                .foregroundStyle(Color.primary.opacity(0.5))
                                                 .frame(width: 22, height: 22)
                                         }
                                         .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -2153,7 +2209,7 @@ private struct ClipboardView: View {
             Text(title).font(.system(size: 10, weight: .semibold))
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.white.opacity(0.5))
+        .foregroundStyle(Color.primary.opacity(0.65))
         .padding(.leading, 4)
         .frame(height: PillLayout.clipHeader)
     }
@@ -2167,7 +2223,7 @@ private struct ClipboardView: View {
                     // One line of it: the first that has anything on it.
                     Text(title.split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) }.map(String.init) ?? title)
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
+                        .foregroundStyle(Color.primary.opacity(0.9))
                         .lineLimit(1)
                     Spacer(minLength: 8)
                 }
@@ -2185,7 +2241,7 @@ private struct ClipboardView: View {
             } label: {
                 Image(systemName: isPinned ? "pin.fill" : "pin")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(isPinned ? tint : .white.opacity(0.4))
+                    .foregroundStyle(isPinned ? tint : Color.primary.opacity(0.4))
                     .frame(width: 28, height: PillLayout.clipRow)
                     .contentShape(Rectangle())
             }
@@ -2194,7 +2250,7 @@ private struct ClipboardView: View {
             Button { preview(copy) } label: {
                 Image(systemName: "eye")
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(Color.primary.opacity(0.4))
                     .frame(width: 28, height: PillLayout.clipRow)
                     .contentShape(Rectangle())
             }
@@ -2205,14 +2261,14 @@ private struct ClipboardView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(.white.opacity(0.4))
+                    .foregroundStyle(Color.primary.opacity(0.4))
                     .frame(width: 28, height: PillLayout.clipRow)
                     .contentShape(Rectangle())
             }
             .buttonStyle(Press(reduceMotion: reduceMotion))
             .accessibilityLabel("Delete")
         }
-        .background(copy.id == chosen?.id || (menu != nil && copy.id == target?.id) ? tint.opacity(0.22) : .white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(copy.id == chosen?.id || (menu != nil && copy.id == target?.id) ? tint.opacity(0.22) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     // A link, a colour shown as itself, styled or plain text, files, or the image itself.
@@ -2221,13 +2277,13 @@ private struct ClipboardView: View {
         case .link:
             Image(systemName: "link").font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
         case .color(let color):
-            Circle().fill(Color(nsColor: color)).frame(width: 12, height: 12).overlay { Circle().strokeBorder(.white.opacity(0.3), lineWidth: 1) }
+            Circle().fill(Color(nsColor: color)).frame(width: 12, height: 12).overlay { Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1) }
         case .text:
-            Image(systemName: "text.alignleft").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            Image(systemName: "text.alignleft").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.primary.opacity(0.5))
         case .rich:
-            Image(systemName: "textformat").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            Image(systemName: "textformat").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.primary.opacity(0.5))
         case .files:
-            Image(systemName: "doc").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            Image(systemName: "doc").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.primary.opacity(0.5))
         case .image(let thumbnail):
             Image(nsImage: thumbnail).resizable().scaledToFill().frame(width: 18, height: 18)
                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -2280,21 +2336,21 @@ private struct Tiles: View {
         }
         .padding(.horizontal, 10)
         .frame(width: width(shares: 2), height: Self.height)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     // The ring fills clockwise from the top; the number and a short label sit inside it.
     private func ring(_ short: String, _ name: String, _ percent: Int) -> some View {
         ZStack {
-            Circle().stroke(.white.opacity(0.16), lineWidth: 3)
+            Circle().stroke(Color.primary.opacity(0.16), lineWidth: 3)
             Circle()
                 .trim(from: 0, to: CGFloat(percent) / 100)
                 .stroke(tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             VStack(spacing: -1) {
-                Text("\(percent)").font(.system(size: 12, weight: .semibold).monospacedDigit()).foregroundStyle(.white)
-                    + Text("%").font(.system(size: 7, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
-                Text(short).font(.system(size: 6.5, weight: .bold)).foregroundStyle(.white.opacity(0.6))
+                Text("\(percent)").font(.system(size: 12, weight: .semibold).monospacedDigit()).foregroundStyle(Color.primary)
+                    + Text("%").font(.system(size: 7, weight: .semibold)).foregroundStyle(Color.primary.opacity(0.7))
+                Text(short).font(.system(size: 6.5, weight: .bold)).foregroundStyle(Color.primary.opacity(0.65))
             }
         }
         .frame(width: 46, height: 46)
@@ -2320,10 +2376,10 @@ private struct Tiles: View {
                 Button("Show events") { glance.askForCalendar() }
                     .buttonStyle(Press(reduceMotion: reduceMotion))
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .foregroundStyle(Color.primary.opacity(0.9))
                     .padding(.horizontal, 8)
                     .frame(height: 22)
-                    .background(.white.opacity(0.1), in: Capsule())
+                    .background(Color.primary.opacity(0.1), in: Capsule())
                     .padding(.top, 5)
             }
         default:
@@ -2365,9 +2421,9 @@ private struct Tiles: View {
     private func start(_ name: String, action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
         Button(action: action) {
             label()
-                .foregroundStyle(.white.opacity(0.9))
+                .foregroundStyle(Color.primary.opacity(0.9))
                 .frame(width: 26, height: 22)
-                .background(.white.opacity(0.1), in: Capsule())
+                .background(Color.primary.opacity(0.1), in: Capsule())
         }
         .buttonStyle(Press(reduceMotion: reduceMotion))
         .accessibilityLabel(name)
@@ -2378,7 +2434,7 @@ private struct Tiles: View {
             caption(symbol, name)
             self.value(value)
             if let detail {
-                Text(detail).font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                Text(detail).font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(Color.primary.opacity(0.65)).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
@@ -2387,19 +2443,19 @@ private struct Tiles: View {
     private func caption(_ symbol: String, _ name: String) -> some View {
         HStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 10, weight: .semibold)).foregroundStyle(tint)
-            Text(name).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+            Text(name).font(.system(size: 10, weight: .medium)).foregroundStyle(Color.primary.opacity(0.65)).lineLimit(1)
         }
     }
 
     private func value(_ text: String) -> some View {
-        Text(text).font(.system(size: 14, weight: .semibold).monospacedDigit()).foregroundStyle(.white).lineLimit(1)
+        Text(text).font(.system(size: 14, weight: .semibold).monospacedDigit()).foregroundStyle(Color.primary).lineLimit(1)
     }
 
     private func box(@ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 3, content: content)
             .padding(10)
             .frame(width: width(shares: 1), height: Self.height, alignment: .topLeading)
-            .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -2488,7 +2544,7 @@ private struct Title: View {
                     HStack(spacing: 0) {
                         label
                         if scrolls {
-                            Circle().fill(.white).frame(width: 4, height: 4).frame(width: gap)
+                            Circle().fill(Color.primary).frame(width: 4, height: 4).frame(width: gap)
                             label
                         }
                     }
@@ -2510,7 +2566,7 @@ private struct Title: View {
     }
 
     private var label: some View {
-        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1).fixedSize()
+        Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.primary).lineLimit(1).fixedSize()
     }
 }
 
