@@ -139,6 +139,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         output.start()
         apply()
 
+        // The first launch opens Settings on Permissions, so everything can be allowed in one go.
+        if !defaults.bool(forKey: "permissionsShown") {
+            defaults.set(true, forKey: "permissionsShown")
+            settings.show(.permissions)
+        }
+
         // External hook for scripts/detectors: post "notchanc.set" with object "on" or "off".
         DistributedNotificationCenter.default().addObserver(forName: .init("notchanc.set"),
                                                             object: nil, queue: .main) { [weak self] note in

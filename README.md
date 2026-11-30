@@ -65,12 +65,12 @@ On displays without a notch, such as an external monitor, the pill sits centred 
 
 1. Download `NotchANC-x.y.z.dmg` from [Releases](https://github.com/nyintosh/notchanc/releases/latest).
 2. Open it and drag **NotchANC** into **Applications**.
-3. Launch it. A pair of AirPods appears in your menu bar.
-4. Allow **Bluetooth** access when macOS asks. NotchANC uses it only to notice when your headphones disconnect.
-5. Allow **System Audio Recording** when macOS asks. NotchANC uses it only to move the visualizer while something plays. The sound stays on your Mac and is never recorded.
-6. The first time you click a track playing in a browser, allow NotchANC to control that browser. It only switches to the playing tab.
-7. The first time you pick a copy from the clipboard history, allow **Accessibility** access so NotchANC can paste it for you. It uses the access only to press ⌘V; without it, the copy is still on the clipboard. Turn pasting off in Settings › Card.
-8. To see your next event in the card, press **Show events** on its tile and allow **Calendar** access. NotchANC only reads it, and never asks unless you press that button.
+3. Launch it. A pair of AirPods appears in your menu bar, and Settings opens on **Permissions**, where you can allow each of these in one go (or later, from the same pane):
+   - **Accessibility**, so NotchANC can paste the copy you pick from the clipboard history. It uses the access only to press ⌘V; without it, the copy is still on the clipboard. Turn pasting off in Settings › Card.
+   - **Calendar**, to show your next event in the card. NotchANC only reads it. The tile's **Show events** button asks too.
+   - **Bluetooth**, to notice when your headphones connect and disconnect, and read their battery.
+   - **System Audio Recording**, only to move the visualizer while something plays. The sound stays on your Mac and is never recorded.
+4. The first time you click a track playing in a browser, allow NotchANC to control that browser. It only switches to the playing tab.
 
 The app is signed with a Developer ID and notarized by Apple, so it opens without Gatekeeper warnings. It checks GitHub for updates and installs them from **Check for Updates…**.
 
