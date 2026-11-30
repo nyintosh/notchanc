@@ -944,13 +944,13 @@ private struct PillView: View {
         if #available(macOS 26, *) { return true } else { return false }
     }
 
-    // The open card follows the system's light or dark mode on macOS 26 and later, as notifications do; before it,
+    // The open card follows the system's light or dark mode on macOS 26 and later, as the system's own surfaces do; before it,
     // it is black, so always dark.
     private var cardScheme: ColorScheme {
         if #available(macOS 26, *) { return scheme } else { return .dark }
     }
 
-    // The card's ground on macOS 26 and later, after the system's own panels (the Apps view in Spotlight): nearly
+    // The card's ground on macOS 26 and later, like the system's own panels: nearly
     // opaque, so its pieces stand out whatever is behind it, with a hint of the glass under it.
     static func panel(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(red: 0.15, green: 0.16, blue: 0.157).opacity(0.92) : Color(red: 0.95, green: 0.95, blue: 0.95).opacity(0.92)
@@ -978,8 +978,8 @@ private struct PillView: View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
         ZStack(alignment: .top) {
             // The card keeps its final size and the growing pill uncovers it, so nothing reflows mid-motion.
-            // On macOS 26 and later the open card is the system's Liquid Glass, as notifications are, holding the
-            // state's colour, black where it meets the notch; the collapsed pill stays black with its wash and edge.
+            // On macOS 26 and later the open card is the system's Liquid Glass under a nearly opaque ground, black where
+            // it meets the notch; the collapsed pill stays black with its wash and edge.
             ZStack {
                 if #available(macOS 26, *) {
                     shape.fill(Self.panel(cardScheme))
@@ -1766,27 +1766,32 @@ private struct ActionList: View {
     }
 }
 
-// The pane beside the shelf's and the clipboard's list: what the chosen or pointed-at item holds, over a few facts.
+// The pane beside the shelf's and the clipboard's list: what the chosen or
+// pointed-at item holds, large, then its name and a line of details under it.
 private struct PreviewPane<Content: View>: View {
-    let facts: [(name: String, value: String)]
+    let title: String
+    let details: [String]
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            content().frame(maxWidth: .infinity, maxHeight: .infinity)
-            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1)
-            VStack(spacing: 3) {
-                ForEach(facts, id: \.name) { fact in
-                    HStack(spacing: 8) {
-                        Text(fact.name).foregroundStyle(Color.primary.opacity(0.65))
-                        Spacer(minLength: 0)
-                        Text(fact.value).foregroundStyle(Color.primary.opacity(0.85)).lineLimit(1).truncationMode(.middle)
-                    }
-                }
-            }
-            .font(.system(size: 10, weight: .medium))
+        VStack(spacing: 4) {
+            content()
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, 8)
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .lineLimit(2)
+                .truncationMode(.middle)
+            // Spaces inside a detail don't break, so a second line starts between details, never inside a date.
+            Text(details.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }.joined(separator: " · "))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Color.primary.opacity(0.65))
+                .lineLimit(2)
         }
-        .padding(10)
+        .multilineTextAlignment(.center)
+        .padding(12)
         .frame(width: Pill.previewWidth)
         .frame(maxHeight: .infinity)
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -1804,7 +1809,7 @@ private struct CopyPreview: View {
         if copy.files.count == 1, let file = copy.files.first {
             FilePreview(file: file)
         } else {
-            PreviewPane(facts: facts) {
+            PreviewPane(title: facts[0], details: Array(facts.dropFirst())) {
                 switch Clipboard.kind(of: copy) {
                 case .image:
                     if let image {
@@ -1845,14 +1850,15 @@ private struct CopyPreview: View {
         }
     }
 
-    private var facts: [(name: String, value: String)] {
+    // Its kind, then what tells this one apart.
+    private var facts: [String] {
         switch Clipboard.kind(of: copy) {
-        case .image: [("Type", "Image"), ("Size", copy.picture.map { "\($0.width) × \($0.height)" } ?? "")]
-        case .color: [("Type", "Colour"), ("Value", copy.text.trimmingCharacters(in: .whitespacesAndNewlines))]
-        case .link: [("Type", "Link"), ("Site", URL(string: copy.text.trimmingCharacters(in: .whitespacesAndNewlines))?.host ?? "")]
-        case .files: [("Type", "Files"), ("Count", "\(copy.files.count)")]
-        case .rich: [("Type", "Rich text"), ("Length", "\(copy.text.count) characters")]
-        case .text: [("Type", "Text"), ("Length", "\(copy.text.count) characters")]
+        case .image: ["Image"] + (copy.picture.map { ["\($0.width) × \($0.height)"] } ?? [])
+        case .color: ["Colour", copy.text.trimmingCharacters(in: .whitespacesAndNewlines)]
+        case .link: ["Link"] + (URL(string: copy.text.trimmingCharacters(in: .whitespacesAndNewlines))?.host.map { [$0] } ?? [])
+        case .files: ["Files", "\(copy.files.count) files"]
+        case .rich: ["Rich text", "\(copy.text.count) characters"]
+        case .text: ["Text", "\(copy.text.count) characters"]
         }
     }
 }
@@ -1863,7 +1869,7 @@ private struct FilePreview: View {
     @State private var thumbnail: NSImage?
 
     var body: some View {
-        PreviewPane(facts: facts) {
+        PreviewPane(title: file.lastPathComponent, details: details) {
             if let thumbnail {
                 Image(nsImage: thumbnail).resizable().scaledToFit()
             } else {
@@ -1878,11 +1884,12 @@ private struct FilePreview: View {
         }
     }
 
-    private var facts: [(name: String, value: String)] {
+    // Its kind, size and when it last changed.
+    private var details: [String] {
         let values = try? file.resourceValues(forKeys: [.localizedTypeDescriptionKey, .fileSizeKey, .contentModificationDateKey])
-        return [("Name", file.lastPathComponent), ("Kind", values?.localizedTypeDescription ?? "File")]
-            + (values?.fileSize.map { [("Size", ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file))] } ?? [])
-            + (values?.contentModificationDate.map { [("Modified", $0.formatted(date: .abbreviated, time: .omitted))] } ?? [])
+        return [values?.localizedTypeDescription ?? "File"]
+            + (values?.fileSize.map { [ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file)] } ?? [])
+            + (values?.contentModificationDate.map { [$0.formatted(date: .abbreviated, time: .omitted)] } ?? [])
     }
 }
 
