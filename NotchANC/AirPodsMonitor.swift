@@ -51,6 +51,7 @@ final class AirPodsMonitor: NSObject {
     private var timer: Timer?
     private var running = false
     private var wasConnected: Bool?
+    var isConnected: () -> Bool = AirPodsMonitor.headphonesConnected
 
     private let predicate = "process == \"bluetoothd\" AND (eventMessage CONTAINS \"LsnM\" OR eventMessage CONTAINS \"Listening Mode is set to\" OR eventMessage CONTAINS \"Received Listen mode\")"
 
@@ -105,8 +106,7 @@ final class AirPodsMonitor: NSObject {
                 if let v = Self.parse(String(line)) { state = v }
             }
             if let state {
-                // The log's last word may be from before the headphones left; it counts only while they're here.
-                DispatchQueue.main.async { if self.running, self.wasConnected != false { self.onChange?(state) } }
+                DispatchQueue.main.async { if self.running { self.report(state) } }
             }
         }
     }
@@ -144,16 +144,27 @@ final class AirPodsMonitor: NSObject {
         while let nl = buffer.firstIndex(of: 0x0A) {
             let lineData = buffer[buffer.startIndex..<nl]
             buffer.removeSubrange(buffer.startIndex...nl)
-            if let v = Self.parse(String(decoding: lineData, as: UTF8.self)) { onChange?(v) }
+            if let v = Self.parse(String(decoding: lineData, as: UTF8.self)) { report(v) }
         }
     }
 
-    // Hide the indicator when the headphones disconnect; re-read the state when they come back.
-    // Matched by device class, not name, so renamed AirPods still count.
-    private func checkConnection() {
+    // A mode counts only while headphones are connected: the log also holds old lines, and lines about AirPods
+    // that belong to another device nearby, which would otherwise turn the pill on, or on and off.
+    func report(_ mode: ListeningMode) {
+        guard isConnected() else { return }
+        onChange?(mode)
+    }
+
+    // Matched by device class, not name, so renamed AirPods still count. No list (Bluetooth access refused, or
+    // nothing paired) means no headphones this app can see.
+    static func headphonesConnected() -> Bool {
         let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
-        guard !devices.isEmpty else { return }   // no list (e.g. permission denied): don't guess
-        let connected = devices.contains { $0.isConnected() && $0.deviceClassMajor == kBluetoothDeviceClassMajorAudio }
+        return devices.contains { $0.isConnected() && $0.deviceClassMajor == kBluetoothDeviceClassMajorAudio }
+    }
+
+    // Hide the indicator when the headphones disconnect; re-read the state when they come back.
+    private func checkConnection() {
+        let connected = isConnected()
         if connected != wasConnected {
             if connected { backfill() } else { onChange?(nil); onStatus?("AirPods: not connected") }
             wasConnected = connected
