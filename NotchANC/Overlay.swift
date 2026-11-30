@@ -927,7 +927,6 @@ private struct PillView: View {
     @AppStorage(CardPart.shelf.rawValue) private var showsShelf = true
     @AppStorage(CardPart.clipboard.rawValue) private var showsClipboard = true
     @Namespace private var space
-    @Environment(\.colorScheme) private var scheme   // the system's light or dark mode
     @State private var opening = false   // the press on the icon and title, which the travelling icon follows too
 
     private var open: Bool { state.expanded }
@@ -938,33 +937,14 @@ private struct PillView: View {
     // A grey, Monochrome among them, washes nothing: the pill stays black with a plain edge.
     private var grey: Bool { color.usingColorSpace(.sRGB)?.saturationComponent == 0 }
     private var wash: Color { grey ? .clear : tint }
-    // The card is open as Liquid Glass (macOS 26 and later), which takes the place of the wash and the edge.
-    private var glassCard: Bool {
-        guard open else { return false }
-        if #available(macOS 26, *) { return true } else { return false }
-    }
+    // The card's ground on macOS 26 and later, like the system's own panels: nearly opaque, so its pieces stand out
+    // whatever is behind it, with a hint of the glass under it. It stays dark in light mode, as the pill it grows from
+    // does, and takes the state's colour as the pill's wash and edge.
+    static let panel = Color(red: 0.15, green: 0.16, blue: 0.157).opacity(0.92)
 
-    // The open card follows the system's light or dark mode on macOS 26 and later, as the system's own surfaces do; before it,
-    // it is black, so always dark.
-    private var cardScheme: ColorScheme {
-        if #available(macOS 26, *) { return scheme } else { return .dark }
-    }
-
-    // The card's ground on macOS 26 and later, like the system's own panels: nearly
-    // opaque, so its pieces stand out whatever is behind it, with a hint of the glass under it.
-    static func panel(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(red: 0.15, green: 0.16, blue: 0.157).opacity(0.92) : Color(red: 0.95, green: 0.95, blue: 0.95).opacity(0.92)
-    }
-
-    // The state's colour for marks inside the card; a grey (Monochrome) would vanish on a light card, so it takes the
-    // text's colour there.
-    private var mark: Color { grey && cardScheme == .light ? .primary : tint }
-
-    // Black over the notch's height, then an eased fade into the glass, so no band shows under the chips; on a light
-    // card a long fade would smear grey, so it ends within a few points.
-    static func notchFade(bar: CGFloat, total: CGFloat, light: Bool) -> [Gradient.Stop] {
-        let fade: [(below: CGFloat, alpha: Double)] = light ? [(0, 1), (3, 0.4), (8, 0)]
-            : [(0, 1), (10, 0.75), (22, 0.4), (36, 0.12), (48, 0)]
+    // Black over the notch's height, then an eased fade into the glass, so no band shows under the chips.
+    static func notchFade(bar: CGFloat, total: CGFloat) -> [Gradient.Stop] {
+        let fade: [(below: CGFloat, alpha: Double)] = [(0, 1), (10, 0.75), (22, 0.4), (36, 0.12), (48, 0)]
         return [.init(color: .black, location: 0)]
             + fade.map { .init(color: .black.opacity($0.alpha), location: min(1, (bar + $0.below) / total)) }
     }
@@ -982,17 +962,17 @@ private struct PillView: View {
             // it meets the notch; the collapsed pill stays black with its wash and edge.
             ZStack {
                 if #available(macOS 26, *) {
-                    shape.fill(Self.panel(cardScheme))
+                    shape.fill(Self.panel)
                         .glassEffect(.regular, in: shape)
-                        .overlay { LinearGradient(stops: Self.notchFade(bar: h, total: h + card, light: cardScheme == .light), startPoint: .top, endPoint: .bottom) }
-                        .environment(\.colorScheme, cardScheme)
+                        .overlay { LinearGradient(stops: Self.notchFade(bar: h, total: h + card), startPoint: .top, endPoint: .bottom) }
+                        .environment(\.colorScheme, .dark)
                     shape.fill(.black).opacity(open ? 0 : 1)
                 } else {
                     shape.fill(.black)
                 }
             }
                 .frame(width: width, height: h + (open ? card : 0))
-                .overlay { LinearGradient(colors: [.clear, wash.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom).opacity(glassCard ? 0 : 1) }
+                .overlay { LinearGradient(colors: [.clear, wash.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom) }
                 .overlay(alignment: .bottom) {
                     // The countdown has the visualizer's place, so the sound shows as a glow along the lower edge.
                     if playing, countdown.session != nil, !open, !reduceMotion {
@@ -1001,7 +981,7 @@ private struct PillView: View {
                 }
                 .overlay(alignment: .top) {
                     self.card
-                        .environment(\.colorScheme, cardScheme)
+                        .environment(\.colorScheme, .dark)   // the pill is always dark, whatever the system wears
                         .frame(width: layout.open.width, height: card)
                         .padding(.top, h)
                         .opacity(open ? 1 : 0)
@@ -1013,7 +993,6 @@ private struct PillView: View {
                 .overlay {
                     shape.stroke(LinearGradient(colors: [.clear, edge.opacity(idle ? 0.14 : 0.28)], startPoint: .top, endPoint: .bottom),
                                  lineWidth: 1)
-                        .opacity(glassCard ? 0 : 1)   // glass draws its own rim
                 }
                 .overlay {
                     // A timer that has rung: the colour breathes for a minute, then holds, until the card is opened;
@@ -1035,11 +1014,11 @@ private struct PillView: View {
             // Outside the card's clip, so on a short card it can reach up over the chips. Its bottom sits just above
             // the footer's Actions button, at the card's right margin.
             if open, let menu = state.menu {
-                ActionList(groups: menu, query: state.menuQuery, index: $state.menuIndex, tint: mark) { action in
+                ActionList(groups: menu, query: state.menuQuery, index: $state.menuIndex, tint: tint) { action in
                     state.menu = nil
                     action.run()
                 }
-                .environment(\.colorScheme, cardScheme)
+                .environment(\.colorScheme, .dark)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     withAnimation(reduceMotion ? nil : Self.open) { state.menuHeight = height }
                 }
@@ -1219,16 +1198,16 @@ private struct PillView: View {
                 } else {
                     Color.clear.frame(height: Pill.tilesGap)
                 }
-                Tiles(glance: glance, countdown: countdown, tint: mark, reduceMotion: reduceMotion)
+                Tiles(glance: glance, countdown: countdown, tint: tint, reduceMotion: reduceMotion)
                     .frame(height: Pill.tiles, alignment: .top)
             case .shelf:
                 ShelfView(shelf: shelf, query: $state.query, selection: $state.selection, held: state.held, focus: state.focus,
-                          actions: state.actions, menu: $state.menu, pressed: state.pressed, dropping: dropping, tint: mark, reduceMotion: reduceMotion, onDismiss: onDismiss)
+                          actions: state.actions, menu: $state.menu, pressed: state.pressed, dropping: dropping, tint: tint, reduceMotion: reduceMotion, onDismiss: onDismiss)
                     .frame(height: tabHeight)
             case .clipboard:
                 ClipboardView(clipboard: clipboard, query: $state.query, selection: $state.selection, held: state.held,
                               focus: state.focus, actions: state.actions, menu: $state.menu, pressed: state.pressed,
-                              canPaste: state.canPaste, tint: mark, reduceMotion: reduceMotion,
+                              canPaste: state.canPaste, tint: tint, reduceMotion: reduceMotion,
                               onPaste: onPaste, onDismiss: onDismiss)
                     .frame(height: tabHeight)
             }
@@ -1254,9 +1233,9 @@ private struct PillView: View {
                 } label: {
                     Image(systemName: tab.symbol)
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(state.tab == tab ? mark : Color.primary.opacity(0.4))
+                        .foregroundStyle(state.tab == tab ? tint : Color.primary.opacity(0.4))
                         .frame(width: 32, height: 26)
-                        .background(state.tab == tab ? mark.opacity(0.2) : .clear, in: Capsule())
+                        .background(state.tab == tab ? tint.opacity(0.2) : .clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -1292,7 +1271,7 @@ private struct PillView: View {
         .padding(.leading, 4)
         .padding(.trailing, 10)
         .frame(height: 26)
-        .background(on ? mark.opacity(0.2) : Color.primary.opacity(0.07), in: Capsule())
+        .background(on ? tint.opacity(0.2) : Color.primary.opacity(0.07), in: Capsule())
     }
 
     private func chipIcon(_ symbol: String) -> some View {
@@ -1612,7 +1591,6 @@ private struct Keycaps: View {
 // The bar under the shelf's and the clipboard's content: the main action and Actions, each with its keys, so the
 // keyboard's options are in sight and the mouse can reach them too.
 private struct TabFooter: View {
-    @Environment(\.colorScheme) private var scheme
     let primary: String
     let trigger: Int   // bumped by ⌘K
     @Binding var menu: [[TabAction]]?
@@ -1631,13 +1609,9 @@ private struct TabFooter: View {
         .padding(.horizontal, PillView.margin)
         .frame(height: Pill.footer)
         .background {
-            if #available(macOS 26, *) {
-                PillView.panel(scheme)   // the card's own ground, so the list passes under it unseen
-            } else {
-                ZStack {
-                    Blur()
-                    Color.black.opacity(0.35)   // as dark as the card, so only what passes under it shows
-                }
+            ZStack {
+                Blur()
+                Color.black.opacity(0.35)   // as dark as the card, so only what passes under it shows
             }
         }
         .overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1) }
