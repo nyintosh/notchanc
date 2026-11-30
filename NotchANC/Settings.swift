@@ -467,6 +467,8 @@ private struct IconPicker: View {
 private struct PermissionsPane: View {
     @AppStorage("askedAccessibility") private var askedAccessibility = false
     @AppStorage(AudioTap.askedKey) private var askedSystemAudio = false
+    @AppStorage(AudioTap.heardKey) private var heardSystemAudio = false
+    @AppStorage("askedFolders") private var askedFolders = false
     @State private var events = EKEventStore()
     @State private var bluetooth: CBCentralManager?   // made only to ask; macOS asks when the first one is made
     @State private var tap = AudioTap()
@@ -495,18 +497,34 @@ private struct PermissionsPane: View {
                     self.bluetooth = CBCentralManager()
                 }
                 row("System Audio Recording", "Drives the visualizer from what's playing. Nothing is recorded.", anchor: "Privacy_AudioCapture",
-                    allowed: nil, asked: askedSystemAudio) {
+                    allowed: heardSystemAudio ? true : nil, asked: askedSystemAudio) {
                     askedSystemAudio = true
                     // Hearing the output for a moment is what makes macOS ask.
                     tap.isRunning = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { tap.isRunning = false }
                 }
+                // Read only once asked: before that, opening a folder is what makes macOS ask.
+                row("Desktop, Documents and Downloads", "Shows previews and details of the files you park on the shelf.",
+                    anchor: "Privacy_FilesAndFolders", allowed: askedFolders && Self.folders.allSatisfy(Self.canOpen), asked: askedFolders) {
+                    askedFolders = true
+                    // macOS asks for each folder in turn, holding the thread that opens it until answered.
+                    DispatchQueue.global(qos: .userInitiated).async { Self.folders.forEach { _ = Self.canOpen($0) } }
+                }
             } header: {
                 Text("Privacy")
             } footer: {
-                Text("macOS doesn't tell apps whether System Audio Recording is allowed; System Settings shows it.")
+                Text("macOS doesn't tell apps whether System Audio Recording is allowed; it shows as allowed once the visualizer has heard something play.")
             }
         }
+    }
+
+    static let folders: [FileManager.SearchPathDirectory] = [.desktopDirectory, .documentDirectory, .downloadsDirectory]
+
+    // Opening a protected folder asks macOS the first time, then answers at once.
+    static func canOpen(_ folder: FileManager.SearchPathDirectory) -> Bool {
+        guard let url = FileManager.default.urls(for: folder, in: .userDomainMask).first, let dir = opendir(url.path) else { return false }
+        closedir(dir)
+        return true
     }
 
     // `allowed` is nil where macOS gives no answer; such a row offers System Settings once asked.

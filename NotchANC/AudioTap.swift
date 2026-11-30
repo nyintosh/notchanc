@@ -9,6 +9,9 @@ import Foundation
 final class AudioTap: ObservableObject {
     static let bands = 5
     static let askedKey = "askedSystemAudio"   // macOS asks for System Audio Recording the first time a tap starts
+    // Sound came through the tap, so System Audio Recording is allowed: a refused tap only ever hears silence, and
+    // macOS gives apps no other way to tell.
+    static let heardKey = "heardSystemAudio"
     @Published private(set) var levels = [Float](repeating: 0, count: bands)   // 0…1, low to high
 
     var isRunning = false {
@@ -28,6 +31,7 @@ final class AudioTap: ObservableObject {
     private var sampleRate: Float = 48000
     // Touched only on `queue`.
     private var samples: [Float] = []
+    private var heard = UserDefaults.standard.bool(forKey: AudioTap.heardKey)
     private var averages = [Float](repeating: -120, count: bands)
     private var shown = [Float](repeating: 0, count: bands)
 
@@ -77,7 +81,12 @@ final class AudioTap: ObservableObject {
         guard let buffer = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)).first,
               let data = buffer.mData else { return }
         let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
-        samples.append(contentsOf: UnsafeBufferPointer(start: data.assumingMemoryBound(to: Float.self), count: count))
+        let block = UnsafeBufferPointer(start: data.assumingMemoryBound(to: Float.self), count: count)
+        if !heard, count > 0, vDSP.maximumMagnitude(block) > 0 {
+            heard = true
+            DispatchQueue.main.async { UserDefaults.standard.set(true, forKey: Self.heardKey) }
+        }
+        samples.append(contentsOf: block)
         guard samples.count >= Self.size, let dft else { return }
         let frame = vDSP.multiply(Array(samples.suffix(Self.size)), hann)
         samples.removeAll(keepingCapacity: true)

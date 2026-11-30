@@ -70,6 +70,7 @@ On displays without a notch, such as an external monitor, the pill sits centred 
    - **Calendar**, to show your next event in the card. NotchANC only reads it. The tile's **Show events** button asks too.
    - **Bluetooth**, to notice when your headphones connect and disconnect, and read their battery.
    - **System Audio Recording**, only to move the visualizer while something plays. The sound stays on your Mac and is never recorded.
+   - **Desktop, Documents and Downloads**, to show previews and details of the files you park on the shelf.
 4. The first time you click a track playing in a browser, allow NotchANC to control that browser. It only switches to the playing tab.
 
 The app is signed with a Developer ID and notarized by Apple, so it opens without Gatekeeper warnings. It checks GitHub for updates and installs them from **Check for Updates…**.

@@ -12,6 +12,12 @@
 	<string>NotchANC switches to the tab that's playing when you click the track in the pill.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>NotchANC shows your next event in the card that opens from the pill. It only reads; nothing leaves your Mac.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>NotchANC shows previews and details of the files you park on the shelf.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>NotchANC shows previews and details of the files you park on the shelf.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>NotchANC shows previews and details of the files you park on the shelf.</string>
 	<key>SUFeedURL</key>
 	<string>https://raw.githubusercontent.com/nyintosh/notchanc/main/appcast.xml</string>
 	<key>SUPublicEDKey</key>
