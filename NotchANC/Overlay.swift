@@ -61,6 +61,18 @@ extension NSColor {
     }
 }
 
+// The open card's controls on macOS 26 and later are Liquid Glass; before it, the flat fill they always had.
+// `interactive` is for buttons: the glass answers the pointer and the press.
+extension View {
+    @ViewBuilder func glass(or fill: Color, tint: Color? = nil, interactive: Bool = false, in shape: some Shape) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
+        } else {
+            background(fill, in: shape)
+        }
+    }
+}
+
 // Where the pill goes on one screen. macOS reports a notch and a Dynamic Island the same way:
 // a top safe-area inset plus the unobscured areas left and right of the camera.
 struct PillLayout: Equatable {
@@ -937,6 +949,18 @@ private struct PillView: View {
     // A grey, Monochrome among them, washes nothing: the pill stays black with a plain edge.
     private var grey: Bool { color.usingColorSpace(.sRGB)?.saturationComponent == 0 }
     private var wash: Color { grey ? .clear : tint }
+    // The card is open as Liquid Glass (macOS 26 and later), which takes the place of the wash and the edge.
+    private var glassCard: Bool {
+        guard open else { return false }
+        if #available(macOS 26, *) { return true } else { return false }
+    }
+
+    // Black over the notch's height, then an eased fade into the glass, so no band shows under the chips.
+    static func notchFade(bar: CGFloat, total: CGFloat) -> [Gradient.Stop] {
+        let fade: [(below: CGFloat, alpha: Double)] = [(0, 1), (10, 0.75), (22, 0.4), (36, 0.12), (48, 0)]
+        return [.init(color: .black, location: 0)]
+            + fade.map { .init(color: .black.opacity($0.alpha), location: min(1, (bar + $0.below) / total)) }
+    }
     private var edge: Color { grey ? .white.opacity(0.5) : tint }
 
     var body: some View {
@@ -947,9 +971,21 @@ private struct PillView: View {
         let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
         ZStack(alignment: .top) {
             // The card keeps its final size and the growing pill uncovers it, so nothing reflows mid-motion.
-            shape.fill(.black)
+            // On macOS 26 and later the open card is Liquid Glass, holding the state's colour, black where it meets the
+            // notch; the collapsed pill stays black with its wash and edge.
+            ZStack {
+                if #available(macOS 26, *) {
+                    Color.clear
+                        .glassEffect(.regular.tint(wash.opacity(idle ? 0.12 : 0.24)), in: shape)
+                        .overlay { LinearGradient(stops: Self.notchFade(bar: h, total: h + card), startPoint: .top, endPoint: .bottom) }
+                        .environment(\.colorScheme, .dark)   // the pill is always dark, whatever the system wears
+                    shape.fill(.black).opacity(open ? 0 : 1)
+                } else {
+                    shape.fill(.black)
+                }
+            }
                 .frame(width: width, height: h + (open ? card : 0))
-                .overlay { LinearGradient(colors: [.clear, wash.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom) }
+                .overlay { LinearGradient(colors: [.clear, wash.opacity(idle ? 0.16 : 0.32)], startPoint: .top, endPoint: .bottom).opacity(glassCard ? 0 : 1) }
                 .overlay(alignment: .bottom) {
                     // The countdown has the visualizer's place, so the sound shows as a glow along the lower edge.
                     if playing, countdown.session != nil, !open, !reduceMotion {
@@ -969,6 +1005,7 @@ private struct PillView: View {
                 .overlay {
                     shape.stroke(LinearGradient(colors: [.clear, edge.opacity(idle ? 0.14 : 0.28)], startPoint: .top, endPoint: .bottom),
                                  lineWidth: 1)
+                        .opacity(glassCard ? 0 : 1)   // glass draws its own rim
                 }
                 .overlay {
                     // A timer that has rung: the colour breathes for a minute, then holds, until the card is opened;
@@ -1144,25 +1181,27 @@ private struct PillView: View {
         let tabHeight = Pill.card(state.track, state.tab, files: shelf.files.count, copies: clipboard.all.count,
                                   menu: state.menuHeight) - Pill.chips - 1
         return VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                if showsListening {
-                    chip(listeningText, on: mode == .anc) {
-                        ZStack {
-                            Color.clear.frame(width: PillLayout.icon, height: 18)
-                                .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
-                            if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
+            GlassRow {
+                HStack(spacing: 8) {
+                    if showsListening {
+                        chip(listeningText, on: mode == .anc) {
+                            ZStack {
+                                Color.clear.frame(width: PillLayout.icon, height: 18)
+                                    .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
+                                if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
+                            }
                         }
                     }
-                }
-                if !state.output.name.isEmpty {
-                    chip(state.output.volume.map { "\(state.output.name) · \($0)%" } ?? state.output.name, on: false) {
-                        chipIcon(state.output.headphones ? "headphones" : "speaker.wave.2.fill")
-                    } trailing: {
-                        if showsBattery, state.output.headphones { HeadphonesBattery(glance: glance) }
+                    if !state.output.name.isEmpty {
+                        chip(state.output.volume.map { "\(state.output.name) · \($0)%" } ?? state.output.name, on: false) {
+                            chipIcon(state.output.headphones ? "headphones" : "speaker.wave.2.fill")
+                        } trailing: {
+                            if showsBattery, state.output.headphones { HeadphonesBattery(glance: glance) }
+                        }
                     }
+                    Spacer(minLength: 0)
+                    tabs
                 }
-                Spacer(minLength: 0)
-                tabs
             }
             .frame(height: Pill.chips)
             Rectangle().fill(.white.opacity(0.08)).frame(height: 1)
@@ -1206,12 +1245,16 @@ private struct PillView: View {
                     state.menu = nil
                     withAnimation(reduceMotion ? nil : Self.open) { state.tab = tab }
                 } label: {
-                    Image(systemName: tab.symbol)
+                    let icon = Image(systemName: tab.symbol)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(state.tab == tab ? tint : .white.opacity(0.4))
                         .frame(width: 32, height: 26)
-                        .background(state.tab == tab ? tint.opacity(0.2) : .clear, in: Capsule())
                         .contentShape(Capsule())
+                    if state.tab == tab {
+                        icon.glass(or: tint.opacity(0.2), tint: tint.opacity(0.35), interactive: true, in: Capsule())
+                    } else {
+                        icon
+                    }
                 }
                 .buttonStyle(Press(reduceMotion: reduceMotion))
                 .focusable(false)   // the keyboard belongs to the search field, not to a tab
@@ -1246,7 +1289,7 @@ private struct PillView: View {
         .padding(.leading, 4)
         .padding(.trailing, 10)
         .frame(height: 26)
-        .background(on ? tint.opacity(0.2) : Color.white.opacity(0.07), in: Capsule())
+        .glass(or: on ? tint.opacity(0.2) : Color.white.opacity(0.07), tint: on ? tint.opacity(0.35) : nil, in: Capsule())
     }
 
     private func chipIcon(_ symbol: String) -> some View {
@@ -1464,7 +1507,7 @@ private struct TabTools: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(.white.opacity(0.08), in: Capsule())
+            .glass(or: .white.opacity(0.08), in: Capsule())
             .disabled(nothingToSearch)
             Button {
                 withAnimation(reduceMotion ? nil : PillView.open, action)
@@ -1474,7 +1517,7 @@ private struct TabTools: View {
                     .foregroundStyle(.white.opacity(0.85))
                     .padding(.horizontal, 10)
                     .frame(height: 26)
-                    .background(.white.opacity(0.1), in: Capsule())
+                    .glass(or: .white.opacity(0.1), interactive: true, in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -1585,9 +1628,13 @@ private struct TabFooter: View {
         .padding(.horizontal, PillView.margin)
         .frame(height: Pill.footer)
         .background {
-            ZStack {
-                Blur()
-                Color.black.opacity(0.35)   // as dark as the card, so only what passes under it shows
+            if #available(macOS 26, *) {
+                Color.clear.glassEffect(.regular, in: Rectangle())   // a strip of the card's own glass
+            } else {
+                ZStack {
+                    Blur()
+                    Color.black.opacity(0.35)   // as dark as the card, so only what passes under it shows
+                }
             }
         }
         .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.08)).frame(height: 1) }
@@ -1616,7 +1663,7 @@ private struct TabFooter: View {
             .padding(.leading, 10)
             .padding(.trailing, 5)
             .frame(height: 26)
-            .background(.white.opacity(0.08), in: Capsule())
+            .glass(or: .white.opacity(0.08), interactive: true, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -2367,7 +2414,7 @@ private struct Tiles: View {
             label()
                 .foregroundStyle(.white.opacity(0.9))
                 .frame(width: 26, height: 22)
-                .background(.white.opacity(0.1), in: Capsule())
+                .glass(or: .white.opacity(0.1), interactive: true, in: Capsule())
         }
         .buttonStyle(Press(reduceMotion: reduceMotion))
         .accessibilityLabel(name)
@@ -2456,6 +2503,15 @@ private struct Visualizer: View {
 }
 
 // Buttons give a little while held.
+// Neighbouring glass shapes drawn together, so they blend and morph as the system's own do (macOS 26 and later).
+private struct GlassRow<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if #available(macOS 26, *) { GlassEffectContainer(spacing: 8, content: content) } else { content() }
+    }
+}
+
 private struct Press: ButtonStyle {
     let reduceMotion: Bool
     var held: Binding<Bool>?   // tells parts drawn outside the button, like the travelling icon, to press with it
