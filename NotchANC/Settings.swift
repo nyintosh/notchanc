@@ -20,9 +20,10 @@ final class SettingsWindow {
             w.styleMask = [.titled, .closable, .fullSizeContentView]
             w.title = "NotchANC Settings"
             w.isReleasedWhenClosed = false
-            w.center()
             window = w
         }
+        // Opens in the middle of the pointer's screen; an open window stays where it is.
+        if let window, !window.isVisible { (NSScreen.underPointer ?? NSScreen.main)?.centre(window) }
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
     }

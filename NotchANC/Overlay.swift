@@ -153,6 +153,19 @@ extension NSScreen {
                    barHeight: NSStatusBar.system.thickness)
     }
 
+    // The screen the pointer is on, where a window opened from the pill or the menu belongs.
+    static var underPointer: NSScreen? {
+        let mouse = NSEvent.mouseLocation
+        return screens.first { NSMouseInRect(mouse, $0.frame, false) }
+    }
+
+    // Puts a window in the middle of this screen's usable area (`NSWindow.center()` sits higher, on the main screen).
+    func centre(_ window: NSWindow) {
+        window.layoutIfNeeded()   // a SwiftUI window takes its size at its first layout
+        let area = visibleFrame, size = window.frame.size
+        window.setFrameOrigin(NSPoint(x: (area.midX - size.width / 2).rounded(), y: (area.midY - size.height / 2).rounded()))
+    }
+
     var displayID: CGDirectDisplayID { (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0 }
 
     // Stable across reboots and reconnects, unlike the display ID.
@@ -827,6 +840,8 @@ final class QuickLook: NSObject, QLPreviewPanelDataSource {
         closing = closing ?? NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel,
                                                                     queue: .main) { [weak self] _ in self?.closed() }
         panel.dataSource = self
+        // On the card's screen; moved there only from another one, so a place the user chose is kept.
+        if let screen = NSScreen.underPointer, panel.screen != screen { screen.centre(panel) }
         panel.orderFrontRegardless()   // on screen first, or it opens on "No items selected"
         panel.reloadData()
         panel.currentPreviewItemIndex = index
