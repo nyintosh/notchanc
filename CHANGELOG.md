@@ -1,5 +1,8 @@
 # Changelog
 
+## [1.0.12]
+- **Clipboard history that lasts.** Your copies are now kept when NotchANC quits or updates, until you delete them, clear the history or turn it off.
+
 ## [1.0.11]
 - **Files for the shelf.** The Permissions pane can now allow the Desktop, Documents and Downloads folders up front, so previews and details of the files you park on the shelf just work.
 - System Audio Recording now shows as allowed in Permissions once the visualizer has heard something play.
