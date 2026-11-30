@@ -30,6 +30,19 @@ struct ParserTests {
     @Test func unrelatedLine() {
         #expect(AirPodsMonitor.parse("bluetoothd: activating connection") == nil)
     }
+
+    // An old line, or one about AirPods paired with another device, must not turn the pill on.
+    @Test func modeCountsOnlyWithHeadphones() {
+        let monitor = AirPodsMonitor()
+        var reported: [ListeningMode?] = []
+        monitor.onChange = { reported.append($0) }
+        monitor.isConnected = { false }
+        monitor.report(.noiseCancellation)
+        #expect(reported.isEmpty)
+        monitor.isConnected = { true }
+        monitor.report(.noiseCancellation)
+        #expect(reported == [.noiseCancellation])
+    }
 }
 
 struct NowPlayingTests {
