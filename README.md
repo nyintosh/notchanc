@@ -88,7 +88,7 @@ macOS has no public API for any of this, so NotchANC combines what the system al
 | How charged are the headphones? | No API gives AirPods battery levels, so NotchANC reads them from the Bluetooth section of Apple's `system_profiler` report while the card is open. |
 | How busy is the Mac? | The kernel reports processor and memory use and the startup disk reports its space. Graphics use comes from the figures the graphics driver publishes in the I/O Registry. |
 | What's next on the calendar? | EventKit, for the next timed event in the coming day, once you have allowed it. |
-| What was copied? | The pasteboard has no change notice, so NotchANC checks its counter twice a second and keeps the last fifty copies in memory, in their common formats (plain and rich text, web markup, images, PDF, files and links). Picking one puts it back on the pasteboard and presses ⌘V for you. |
+| What was copied? | The pasteboard has no change notice, so NotchANC checks its counter twice a second and keeps the last fifty copies, in their common formats (plain and rich text, web markup, images, PDF, files and links). Picking one puts it back on the pasteboard and presses ⌘V for you. |
 | Where's the notch or island? | `NSScreen` reports the camera cutout as a top safe-area inset plus the free areas to its left and right. The pill hugs whatever gap they leave, so it fits notches and the Dynamic Island alike. |
 
 The pill is a borderless, non-activating window at menu bar level. It ignores the mouse unless the pointer is on it, so you can still use the menu bar underneath.
@@ -100,7 +100,7 @@ These sources are undocumented and may change with a macOS update. If one stops 
 - Everything stays on your Mac. NotchANC has no analytics, no accounts and no servers.
 - Its only network traffic is the update check, which fetches [`appcast.xml`](appcast.xml) from this repository.
 - From the system it reads the Bluetooth daemon's listening-mode lines in the log, the title and artist of what's playing, your headphones' battery level, how busy the Mac is, and, only if you allow it, your next calendar event.
-- The clipboard history holds the last fifty things you copied, in memory only: it is gone when NotchANC quits (a copy you open in Quick Look is written to a temporary file that is deleted when Quick Look closes), and anything a password manager marks as secret is never kept. A copy you pin is saved in NotchANC's Application Support folder until you unpin it. For a copied file, only its location is kept, not its contents. Turn the history off in Settings › Card.
+- The clipboard history holds the last fifty things you copied, saved in NotchANC's Application Support folder so it outlives a quit, until you delete a copy, clear the history or turn it off (a copy you open in Quick Look is written to a temporary file that is deleted when Quick Look closes); anything a password manager marks as secret is never kept. A copy you pin is saved there too until you unpin it, and Clear all leaves it. For a copied file, only its location is kept, not its contents. Turn the history off in Settings › Card.
 - The shelf remembers the paths of the files you dropped on it, nothing of their contents.
 - A focus session runs a Shortcut only if you picked one in Settings › Focus.
 - It stores nothing but your settings, the shelf's paths and the copies you pinned.

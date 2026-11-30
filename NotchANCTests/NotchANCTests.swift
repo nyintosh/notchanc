@@ -157,6 +157,29 @@ struct ShortcutTests {
     }
 }
 
+struct ClipboardHistoryTests {
+    @Test func savedAndLoaded() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (a, b, c) = (Copy(text: "a"), Copy(text: "b"), Copy(text: "c"))
+        var items: [Copy] = []
+        for copy in [a, b, c] {
+            let old = items
+            items = Clipboard.adding(copy, to: items)
+            Clipboard.saveHistory(items, replacing: old, in: folder)
+        }
+        #expect(Clipboard.loadHistory(from: folder).map(\.text) == ["c", "b", "a"])
+        // b pinned, then unpinned: it leaves the history and comes back on top with the same id.
+        Clipboard.saveHistory([c, a], replacing: items, in: folder)
+        Clipboard.saveHistory([b, c, a], replacing: [c, a], in: folder)
+        let loaded = Clipboard.loadHistory(from: folder)
+        #expect(loaded.map(\.text) == ["b", "c", "a"])
+        #expect(loaded.first?.id == b.id)
+        Clipboard.saveHistory([], replacing: [b, c, a], in: folder)
+        #expect(Clipboard.loadHistory(from: folder).isEmpty)
+    }
+}
+
 struct ClipboardPinTests {
     @Test func togglingPin() {
         let a = Copy(text: "a"), b = Copy(text: "b"), c = Copy(text: "c"), x = Copy(text: "x")
