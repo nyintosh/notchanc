@@ -61,18 +61,6 @@ extension NSColor {
     }
 }
 
-// The open card's controls on macOS 26 and later are Liquid Glass; before it, the flat fill they always had.
-// `interactive` is for buttons: the glass answers the pointer and the press.
-extension View {
-    @ViewBuilder func glass(or fill: Color, tint: Color? = nil, interactive: Bool = false, in shape: some Shape) -> some View {
-        if #available(macOS 26, *) {
-            glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
-        } else {
-            background(fill, in: shape)
-        }
-    }
-}
-
 // Where the pill goes on one screen. macOS reports a notch and a Dynamic Island the same way:
 // a top safe-area inset plus the unobscured areas left and right of the camera.
 struct PillLayout: Equatable {
@@ -962,6 +950,12 @@ private struct PillView: View {
         if #available(macOS 26, *) { return scheme } else { return .dark }
     }
 
+    // The card's ground on macOS 26 and later, after the system's own panels (the Apps view in Spotlight): nearly
+    // opaque, so its pieces stand out whatever is behind it, with a hint of the glass under it.
+    static func panel(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(red: 0.15, green: 0.16, blue: 0.157).opacity(0.92) : Color(red: 0.95, green: 0.95, blue: 0.95).opacity(0.92)
+    }
+
     // The state's colour for marks inside the card; a grey (Monochrome) would vanish on a light card, so it takes the
     // text's colour there.
     private var mark: Color { grey && cardScheme == .light ? .primary : tint }
@@ -988,8 +982,8 @@ private struct PillView: View {
             // state's colour, black where it meets the notch; the collapsed pill stays black with its wash and edge.
             ZStack {
                 if #available(macOS 26, *) {
-                    Color.clear
-                        .glassEffect(.regular.tint(wash.opacity(idle ? 0.12 : 0.24)), in: shape)
+                    shape.fill(Self.panel(cardScheme))
+                        .glassEffect(.regular, in: shape)
                         .overlay { LinearGradient(stops: Self.notchFade(bar: h, total: h + card, light: cardScheme == .light), startPoint: .top, endPoint: .bottom) }
                         .environment(\.colorScheme, cardScheme)
                     shape.fill(.black).opacity(open ? 0 : 1)
@@ -1196,27 +1190,25 @@ private struct PillView: View {
         let tabHeight = Pill.card(state.track, state.tab, files: shelf.files.count, copies: clipboard.all.count,
                                   menu: state.menuHeight) - Pill.chips - 1
         return VStack(spacing: 0) {
-            GlassRow {
-                HStack(spacing: 8) {
-                    if showsListening {
-                        chip(listeningText, on: mode == .anc) {
-                            ZStack {
-                                Color.clear.frame(width: PillLayout.icon, height: 18)
-                                    .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
-                                if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
-                            }
+            HStack(spacing: 8) {
+                if showsListening {
+                    chip(listeningText, on: mode == .anc) {
+                        ZStack {
+                            Color.clear.frame(width: PillLayout.icon, height: 18)
+                                .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
+                            if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
                         }
                     }
-                    if !state.output.name.isEmpty {
-                        chip(state.output.volume.map { "\(state.output.name) · \($0)%" } ?? state.output.name, on: false) {
-                            chipIcon(state.output.headphones ? "headphones" : "speaker.wave.2.fill")
-                        } trailing: {
-                            if showsBattery, state.output.headphones { HeadphonesBattery(glance: glance) }
-                        }
-                    }
-                    Spacer(minLength: 0)
-                    tabs
                 }
+                if !state.output.name.isEmpty {
+                    chip(state.output.volume.map { "\(state.output.name) · \($0)%" } ?? state.output.name, on: false) {
+                        chipIcon(state.output.headphones ? "headphones" : "speaker.wave.2.fill")
+                    } trailing: {
+                        if showsBattery, state.output.headphones { HeadphonesBattery(glance: glance) }
+                    }
+                }
+                Spacer(minLength: 0)
+                tabs
             }
             .frame(height: Pill.chips)
             Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1)
@@ -1260,16 +1252,12 @@ private struct PillView: View {
                     state.menu = nil
                     withAnimation(reduceMotion ? nil : Self.open) { state.tab = tab }
                 } label: {
-                    let icon = Image(systemName: tab.symbol)
+                    Image(systemName: tab.symbol)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(state.tab == tab ? mark : Color.primary.opacity(0.4))
                         .frame(width: 32, height: 26)
+                        .background(state.tab == tab ? mark.opacity(0.2) : .clear, in: Capsule())
                         .contentShape(Capsule())
-                    if state.tab == tab {
-                        icon.glass(or: mark.opacity(0.2), tint: mark.opacity(0.35), interactive: true, in: Capsule())
-                    } else {
-                        icon
-                    }
                 }
                 .buttonStyle(Press(reduceMotion: reduceMotion))
                 .focusable(false)   // the keyboard belongs to the search field, not to a tab
@@ -1304,7 +1292,7 @@ private struct PillView: View {
         .padding(.leading, 4)
         .padding(.trailing, 10)
         .frame(height: 26)
-        .glass(or: on ? mark.opacity(0.2) : Color.primary.opacity(0.07), tint: on ? mark.opacity(0.35) : nil, in: Capsule())
+        .background(on ? mark.opacity(0.2) : Color.primary.opacity(0.07), in: Capsule())
     }
 
     private func chipIcon(_ symbol: String) -> some View {
@@ -1522,7 +1510,7 @@ private struct TabTools: View {
             }
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .glass(or: Color.primary.opacity(0.08), in: Capsule())
+            .background(Color.primary.opacity(0.08), in: Capsule())
             .disabled(nothingToSearch)
             Button {
                 withAnimation(reduceMotion ? nil : PillView.open, action)
@@ -1532,7 +1520,7 @@ private struct TabTools: View {
                     .foregroundStyle(Color.primary.opacity(0.85))
                     .padding(.horizontal, 10)
                     .frame(height: 26)
-                    .glass(or: Color.primary.opacity(0.1), interactive: true, in: Capsule())
+                    .background(Color.primary.opacity(0.1), in: Capsule())
                     .contentShape(Capsule())
             }
             .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -1624,6 +1612,7 @@ private struct Keycaps: View {
 // The bar under the shelf's and the clipboard's content: the main action and Actions, each with its keys, so the
 // keyboard's options are in sight and the mouse can reach them too.
 private struct TabFooter: View {
+    @Environment(\.colorScheme) private var scheme
     let primary: String
     let trigger: Int   // bumped by ⌘K
     @Binding var menu: [[TabAction]]?
@@ -1643,7 +1632,7 @@ private struct TabFooter: View {
         .frame(height: Pill.footer)
         .background {
             if #available(macOS 26, *) {
-                Color.clear.glassEffect(.regular, in: Rectangle())   // a strip of the card's own glass
+                PillView.panel(scheme)   // the card's own ground, so the list passes under it unseen
             } else {
                 ZStack {
                     Blur()
@@ -1677,7 +1666,7 @@ private struct TabFooter: View {
             .padding(.leading, 10)
             .padding(.trailing, 5)
             .frame(height: 26)
-            .glass(or: Color.primary.opacity(0.08), interactive: true, in: Capsule())
+            .background(Color.primary.opacity(0.08), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(Press(reduceMotion: reduceMotion))
@@ -2434,7 +2423,7 @@ private struct Tiles: View {
             label()
                 .foregroundStyle(Color.primary.opacity(0.9))
                 .frame(width: 26, height: 22)
-                .glass(or: Color.primary.opacity(0.1), interactive: true, in: Capsule())
+                .background(Color.primary.opacity(0.1), in: Capsule())
         }
         .buttonStyle(Press(reduceMotion: reduceMotion))
         .accessibilityLabel(name)
@@ -2523,15 +2512,6 @@ private struct Visualizer: View {
 }
 
 // Buttons give a little while held.
-// Neighbouring glass shapes drawn together, so they blend and morph as the system's own do (macOS 26 and later).
-private struct GlassRow<Content: View>: View {
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        if #available(macOS 26, *) { GlassEffectContainer(spacing: 8, content: content) } else { content() }
-    }
-}
-
 private struct Press: ButtonStyle {
     let reduceMotion: Bool
     var held: Binding<Bool>?   // tells parts drawn outside the button, like the travelling icon, to press with it
