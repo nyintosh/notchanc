@@ -4,7 +4,7 @@
 //   - on start / reconnect: `log show` for the last 30 minutes (current state)
 //   - afterwards: a live `log stream`
 
-import Foundation
+import AppKit
 import IOBluetooth
 
 enum ListeningMode: Equatable {
@@ -29,6 +29,16 @@ enum ListeningMode: Equatable {
         case 3: self = .transparency
         case 4: self = .adaptive
         default: return nil
+        }
+    }
+
+    var number: UInt8? {
+        switch self {
+        case .off: 1
+        case .noiseCancellation: 2
+        case .transparency: 3
+        case .adaptive: 4
+        case .other: nil
         }
     }
 
@@ -160,6 +170,34 @@ final class AirPodsMonitor: NSObject {
     static func headphonesConnected() -> Bool {
         let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
         return devices.contains { $0.isConnected() && $0.deviceClassMajor == kBluetoothDeviceClassMajorAudio }
+    }
+
+    // The listening chip's menu, at the pointer: the modes in the order the system lists them, the current one ticked.
+    static func showMenu(current: ListeningMode?) {
+        let menu = NSMenu()
+        for mode in [ListeningMode.off, .transparency, .adaptive, .noiseCancellation] {
+            let item = NSMenuItem(title: mode.label ?? "", action: #selector(pick(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = mode.number
+            item.state = mode == current ? .on : .off
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    // The new mode reaches the chip the usual way, through bluetoothd's log.
+    // ponytail: IOBluetooth's private setter, numbered as bluetoothd logs the modes; no public API switches them.
+    // If Apple removes it, picking a mode does nothing.
+    @objc private static func pick(_ item: NSMenuItem) {
+        let selector = Selector(("setListeningMode:"))
+        guard let number = item.representedObject as? UInt8,
+              let method = class_getInstanceMethod(IOBluetoothDevice.self, selector) else { return }
+        typealias Setter = @convention(c) (AnyObject, Selector, UInt8) -> Void
+        let set = unsafeBitCast(method_getImplementation(method), to: Setter.self)
+        let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        for device in devices where device.isConnected() && device.deviceClassMajor == kBluetoothDeviceClassMajorAudio {
+            set(device, selector, number)
+        }
     }
 
     // Hide the indicator when the headphones disconnect; re-read the state when they come back.

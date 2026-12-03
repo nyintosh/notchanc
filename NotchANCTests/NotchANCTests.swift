@@ -22,6 +22,14 @@ struct ParserTests {
         #expect(AirPodsMonitor.parse("bluetoothd: Listening Mode is set to 9") == .other)
     }
 
+    // The chip's menu sets a mode by the number the log reports it with.
+    @Test func listeningModeNumberRoundTrips() {
+        for mode in [ListeningMode.off, .noiseCancellation, .transparency, .adaptive] {
+            #expect(mode.number.flatMap { ListeningMode(number: Int($0)) } == mode)
+        }
+        #expect(ListeningMode.other.number == nil)
+    }
+
     @Test func receivedListenMode() {
         #expect(AirPodsMonitor.parse("Received Listen mode 0x2 as ANC from device") == .noiseCancellation)
         #expect(AirPodsMonitor.parse("Received Listen mode 0x3 as Transparency from device") == .transparency)
