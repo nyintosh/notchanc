@@ -1195,13 +1195,20 @@ private struct PillView: View {
         return VStack(spacing: 0) {
             HStack(spacing: 8) {
                 if showsListening {
-                    chip(listeningText, on: mode == .anc) {
-                        ZStack {
-                            Color.clear.frame(width: PillLayout.icon, height: 18)
-                                .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
-                            if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
+                    Button {
+                        AirPodsMonitor.showMenu(current: state.listening ?? (mode == .anc ? .noiseCancellation : nil))
+                    } label: {
+                        chip(listeningText, on: mode == .anc) {
+                            ZStack {
+                                Color.clear.frame(width: PillLayout.icon, height: 18)
+                                    .matchedGeometryEffect(id: Spot.state, in: space, isSource: open)
+                                if mode != .anc { chipIcon(PillMode.anc.icon).opacity(0.55) }
+                            }
                         }
+                        .contentShape(Capsule())
                     }
+                    .buttonStyle(Press(reduceMotion: reduceMotion))
+                    .focusable(false)
                 }
                 if !state.output.name.isEmpty {
                     chip(state.output.volume.map { "\(state.output.name) · \($0)%" } ?? state.output.name, on: false) {
