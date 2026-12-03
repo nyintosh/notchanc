@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.13]
+- **Out of the way in Mission Control.** The pill hides while Mission Control or App Exposé is open, and stays put when you switch desktops.
+- **Opens when you mean it.** The card opens once the pointer rests on the pill, not whenever it passes over it.
+- **Switch listening modes from the card.** Click the Noise Cancellation chip to pick Off, Transparency, Adaptive or Noise Cancellation.
+- NotchANC can now ask for permission to control your browser, which clicking the track needs to switch to the tab that's playing.
+
 ## [1.0.12]
 - **Clipboard history that lasts.** Your copies are now kept when NotchANC quits or updates, until you delete them, clear the history or turn it off.
 
