@@ -20,7 +20,7 @@ How the parts fit, and the facts that are easy to get wrong. The README covers w
 ## Facts that are easy to get wrong
 
 - Notch and Dynamic Island (PROLED XDR MacBook Pro, Oct 2026) both report through `safeAreaInsets.top` and `auxiliaryTopLeft/RightArea`. ActivityKit and WidgetKit `DynamicIsland` are unavailable on macOS (27.2 SDK), so apps cannot draw inside the island. `cutoutName` guesses notch versus island by width, which only affects the menu label.
-- Not sandboxed: the app must spawn `/usr/bin/log`. Hardened runtime is on, so reading the calendar needs the `personal-information.calendars` entitlement in `NotchANC/NotchANC.entitlements` as well as the usage text in `Info.plist`.
+- Not sandboxed: the app must spawn `/usr/bin/log`. Hardened runtime is on, so reading the calendar needs the `personal-information.calendars` entitlement in `NotchANC/NotchANC.entitlements` as well as the usage text in `Info.plist`. Switching a browser's tab likewise needs `automation.apple-events`: without it macOS refuses the Apple Events silently, never asking, and the click only brings the browser forward.
 - SF Symbols are fine in the UI and menu bar, but not in the app icon (license). The icon is drawn in `tools/icon.swift`.
 - Minimum macOS is 14.2, for the Core Audio process tap. Don't add `#available` branches, except `#available(macOS 26, *)` for the card's Liquid Glass ground (`panel`), where older systems keep the black card.
 - A MediaRemote command sent from osascript is dropped if osascript exits at once; `send()` waits half a second first.
