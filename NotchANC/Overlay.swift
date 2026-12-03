@@ -646,7 +646,7 @@ private final class Pill {
         window.level = .statusBar
         // Without .fullScreenAuxiliary macOS keeps the window out of full-screen spaces; there the pill is hidden
         // by its own rule instead, so the pointer at the top can bring it back.
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        window.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary]
         let root = NSView(frame: NSRect(origin: .zero, size: frame.size))
         root.menu = menu
         window.contentView = root
