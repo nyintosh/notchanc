@@ -188,7 +188,7 @@ final class NotchOverlay {
 
     private var spaces: Any?
     private var motion: Any?
-    private var dock: (pid: pid_t, observer: AXObserver)?
+    private var missionControl: Timer?
     private var inMissionControl = false
     private var drags: [Any] = []
 
@@ -235,28 +235,20 @@ final class NotchOverlay {
         hover()
     }
 
-    // Mission Control and App Exposé hide the pill until they close. The Dock announces both only to apps with
-    // Accessibility access; set up whenever a pill is shown, so a granted access or a restarted Dock is picked up.
-    // ponytail: undocumented notification names. Without access, or if Apple renames them, the pill stays in
-    // Mission Control as before.
-    private func watchMissionControl() {
-        guard AXIsProcessTrusted(),
-              let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier,
-              dock?.pid != pid else { return }
-        var made: AXObserver?
-        guard AXObserverCreate(pid, { _, _, name, context in
-            guard let context else { return }
-            let overlay = Unmanaged<NotchOverlay>.fromOpaque(context).takeUnretainedValue()
-            overlay.inMissionControl = name as String != "AXExposeExit"
-            overlay.hover()
-        }, &made) == .success, let observer = made else { return }
-        let app = AXUIElementCreateApplication(pid)
-        let me = Unmanaged.passUnretained(self).toOpaque()
-        for name in ["AXExposeShowAllWindows", "AXExposeShowFrontWindows", "AXExposeExit"] {
-            AXObserverAddNotification(observer, app, name as CFString, me)
-        }
-        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
-        dock = (pid, observer)
+    // Mission Control and App Exposé hide the pill until they close. Nothing announces them, so while a pill is shown
+    // the window list is read twice a second for the shield the system lays over a whole display under them.
+    // ponytail: read from the window list because no public API or notice marks Mission Control (the Dock's
+    // Accessibility notices stopped once WindowManager drew it). If a macOS version draws it differently, the pill
+    // shows in Mission Control as it did before.
+    private func findMissionControl() {
+        let shields = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).filter {
+            $0[kCGWindowOwnerName as String] as? String == "WindowManager"
+                && $0[kCGWindowLayer as String] as? Int32 == CGWindowLevelForKey(.utilityWindow)
+        }.map { ($0[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) } ?? .zero }
+        let open = pills.contains { p in shields.contains { $0 == p.displayBounds } }
+        guard open != inMissionControl else { return }
+        inMissionControl = open
+        hover()
     }
     var hiddenDisplays: Set<String> = []
     var menu: NSMenu?   // right-click menu, the same one the menu bar icon shows
@@ -315,6 +307,9 @@ final class NotchOverlay {
         glance.isWatching = false
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
+        missionControl?.invalidate()
+        missionControl = nil
+        inMissionControl = false
         let old = pills
         pills = []
         NSAnimationContext.runAnimationGroup({ ctx in
@@ -333,7 +328,6 @@ final class NotchOverlay {
                  onCommand: { [weak self] in self?.onCommand?($0) }, onOpen: { [weak self] in self?.onOpen?() },
                  onDismiss: { [weak self] in self?.finish() }, onPaste: { [weak self] in self?.paste($0, plain: $1) })
         }
-        watchMissionControl()
         findFullScreen()
         for p in pills {
             p.window.alphaValue = animated || !p.visible ? 0 : 1
@@ -344,6 +338,9 @@ final class NotchOverlay {
                 ctx.duration = 0.3
                 pills.filter(\.visible).forEach { $0.window.animator().alphaValue = 1 }
             }
+        }
+        if missionControl == nil {
+            missionControl = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.findMissionControl() }
         }
         if monitors.isEmpty {
             // Mouse monitors need no permission, and the pill keeps ignoring clicks. Drags have their own, always on.
