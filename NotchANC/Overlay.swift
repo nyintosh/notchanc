@@ -188,6 +188,8 @@ final class NotchOverlay {
 
     private var spaces: Any?
     private var motion: Any?
+    private var dock: (pid: pid_t, observer: AXObserver)?
+    private var inMissionControl = false
     private var drags: [Any] = []
 
     init() {
@@ -231,6 +233,30 @@ final class NotchOverlay {
                     || covers.contains { $0.bounds.minY == display.minY && $0.bounds.width == display.width })
         }
         hover()
+    }
+
+    // Mission Control and App Exposé hide the pill until they close. The Dock announces both only to apps with
+    // Accessibility access; set up whenever a pill is shown, so a granted access or a restarted Dock is picked up.
+    // ponytail: undocumented notification names. Without access, or if Apple renames them, the pill stays in
+    // Mission Control as before.
+    private func watchMissionControl() {
+        guard AXIsProcessTrusted(),
+              let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier,
+              dock?.pid != pid else { return }
+        var made: AXObserver?
+        guard AXObserverCreate(pid, { _, _, name, context in
+            guard let context else { return }
+            let overlay = Unmanaged<NotchOverlay>.fromOpaque(context).takeUnretainedValue()
+            overlay.inMissionControl = name as String != "AXExposeExit"
+            overlay.hover()
+        }, &made) == .success, let observer = made else { return }
+        let app = AXUIElementCreateApplication(pid)
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        for name in ["AXExposeShowAllWindows", "AXExposeShowFrontWindows", "AXExposeExit"] {
+            AXObserverAddNotification(observer, app, name as CFString, me)
+        }
+        CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .defaultMode)
+        dock = (pid, observer)
     }
     var hiddenDisplays: Set<String> = []
     var menu: NSMenu?   // right-click menu, the same one the menu bar icon shows
@@ -307,6 +333,7 @@ final class NotchOverlay {
                  onCommand: { [weak self] in self?.onCommand?($0) }, onOpen: { [weak self] in self?.onOpen?() },
                  onDismiss: { [weak self] in self?.finish() }, onPaste: { [weak self] in self?.paste($0, plain: $1) })
         }
+        watchMissionControl()
         findFullScreen()
         for p in pills {
             p.window.alphaValue = animated || !p.visible ? 0 : 1
@@ -425,8 +452,8 @@ final class NotchOverlay {
             // Over a full-screen app the pill shows once the pointer is pushed to the top, and stays while the
             // pointer keeps to the menu bar's strip or to the pill and its card.
             // A timer that has rung shows it anyway, until the card is opened.
-            p.setVisible(!p.inFullScreen || countdown.rang || called || PillLayout.isPushedToTop(mouse, of: p.screenFrame)
-                         || (p.visible && (p.expanded || p.strip.contains(mouse) || p.hitRect.contains(mouse))))
+            p.setVisible(!inMissionControl && (!p.inFullScreen || countdown.rang || called || PillLayout.isPushedToTop(mouse, of: p.screenFrame)
+                         || (p.visible && (p.expanded || p.strip.contains(mouse) || p.hitRect.contains(mouse)))))
             // Other files pass over the pill to whatever is under it; called ones keep the shelf open until dropped.
             let inside = called || (p.visible && p.hitRect.contains(mouse) && !(carryingFiles && !p.expanded))
             // Clicks pass through to the menu bar, except while the pointer is on the pill (buttons, right-click menu).
@@ -646,7 +673,7 @@ private final class Pill {
         window.level = .statusBar
         // Without .fullScreenAuxiliary macOS keeps the window out of full-screen spaces; there the pill is hidden
         // by its own rule instead, so the pointer at the top can bring it back.
-        window.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle, .fullScreenAuxiliary]
+        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         let root = NSView(frame: NSRect(origin: .zero, size: frame.size))
         root.menu = menu
         window.contentView = root
