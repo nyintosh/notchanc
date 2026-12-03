@@ -3,6 +3,20 @@
     <channel>
         <title>NotchANC</title>
         <item>
+            <title>1.0.13</title>
+            <pubDate>Fri, 04 Dec 2026 00:03:22 +0700</pubDate>
+            <sparkle:version>75</sparkle:version>
+            <sparkle:shortVersionString>1.0.13</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[- **Out of the way in Mission Control.** The pill hides while Mission Control or App Exposé is open, and stays put when you switch desktops.
+- **Opens when you mean it.** The card opens once the pointer rests on the pill, not whenever it passes over it.
+- **Switch listening modes from the card.** Click the Noise Cancellation chip to pick Off, Transparency, Adaptive or Noise Cancellation.
+- NotchANC can now ask for permission to control your browser, which clicking the track needs to switch to the tab that's playing.
+
+]]></description>
+            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.13/NotchANC-1.0.13.dmg" length="2827225" type="application/octet-stream" sparkle:edSignature="pcTMlzOEmj2lcUqbKXdM9Y6ipmy9v3V11T2ZGRvGUeh88YvHP0W/w67HWOsSizb5uk3kZ8N8NE/DLyihvFMJCw=="/>
+        </item>
+        <item>
             <title>1.0.12</title>
             <pubDate>Tue, 01 Dec 2026 03:09:07 +0700</pubDate>
             <sparkle:version>63</sparkle:version>
@@ -24,24 +38,6 @@
 
 ]]></description>
             <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.11/NotchANC-1.0.11.dmg" length="2796163" type="application/octet-stream" sparkle:edSignature="jmeoHTVBZTeYSd47GZlBXWadTWeUE/gm6ARzycYuMMWoR58boepEForGBPuzm9h6uoLkEO0Ukx5o5DmjT/pJCA=="/>
-        </item>
-        <item>
-            <title>1.0.10</title>
-            <pubDate>Tue, 01 Dec 2026 00:27:45 +0700</pubDate>
-            <sparkle:version>57</sparkle:version>
-            <sparkle:shortVersionString>1.0.10</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.2</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[- **Drop files on the notch.** Drag files to the notch and the shelf opens, even when the pill is hidden. A quick shake still opens it anywhere.
-- **Permissions in one place.** The first launch opens Settings on a new Permissions pane that shows what NotchANC may use, why, and lets you allow each in one go.
-- **Liquid Glass.** On macOS 26 and later the open card sits on the system's glass, in a dark panel that stays readable over anything and keeps your state's colour.
-- **New Settings.** A sidebar with an icon for each pane, a header on every pane, labelled rows, and a proper About page.
-- **Clearer previews.** The shelf's and clipboard's preview shows the item larger, with its name and details under it. Files held over a full shelf get a drop box that fills the space.
-- Settings and Quick Look now open in the middle of the display the pointer is on.
-- Fixed the pill staying up, or showing and hiding over and over, with no headphones connected: it read old or other devices' AirPods lines from the system log.
-- Fixed your Monochrome colour disappearing in Settings in light mode.
-
-]]></description>
-            <enclosure url="https://github.com/nyintosh/notchanc/releases/download/v1.0.10/NotchANC-1.0.10.dmg" length="2790821" type="application/octet-stream" sparkle:edSignature="1r5izHtxxh40w67MAB5IjczKzSofNvpbP6APLbakPRbafhCs0inyNmM7IlgKsJFO7qdCsrfHEA0R+/FENYdBCQ=="/>
         </item>
         <item>
             <title>1.0.5</title>
