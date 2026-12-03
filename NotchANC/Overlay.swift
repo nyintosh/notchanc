@@ -418,7 +418,7 @@ final class NotchOverlay {
         hover()   // back out of sight, if it was called up over a full-screen app
     }
 
-    // A short wait before opening, so a pointer passing over the menu bar doesn't open it; a longer one before closing.
+    // The card opens once the pointer rests on the pill, so one passing over it doesn't open it; it closes after a wait.
     private func hover() {
         let mouse = NSEvent.mouseLocation
         // A drag in progress whose pasteboard holds files. The pill keeps out of its way, so every drag past the menu
@@ -461,7 +461,10 @@ final class NotchOverlay {
                     p.openTimer?.invalidate(); p.openTimer = nil
                     p.setExpanded(true, tab: .shelf)
                     watch()
-                } else if !p.expanded, p.openTimer == nil {
+                } else if !p.expanded, p.openTimer == nil
+                            || hypot(mouse.x - p.openFrom.x, mouse.y - p.openFrom.y) > Pill.restDistance {
+                    p.openTimer?.invalidate()   // still moving: the wait starts again from here
+                    p.openFrom = mouse
                     p.openTimer = .scheduledTimer(withTimeInterval: Pill.openDelay, repeats: false) { [weak self, weak p] _ in
                         p?.openTimer = nil
                         p?.setExpanded(true)
@@ -554,7 +557,8 @@ private final class Pill {
     static let countdownWidth: CGFloat = 32   // "24:59" on the bar's right
     static let reading: CGFloat = 28          // one of the Mac's readings on the bar while nothing is loaded: "CPU" over "52%"
     static let readingPair = 2 * reading + 6  // two of them, at each end of the bar
-    static let openDelay: TimeInterval = 0.12
+    static let openDelay: TimeInterval = 0.25
+    static let restDistance: CGFloat = 6   // how far the pointer may drift while it rests on the pill
     static let closeDelay: TimeInterval = 0.4
 
     let window: NSWindow
@@ -581,6 +585,7 @@ private final class Pill {
         NSRect(x: screenFrame.minX, y: screenFrame.maxY - layout.bar.height, width: screenFrame.width, height: layout.bar.height)
     }
     var openTimer: Timer?
+    var openFrom: NSPoint = .zero   // where the pointer was when the open wait began
     var collapseTimer: Timer?
     private var keyed: NSObjectProtocol?
 
