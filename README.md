@@ -51,7 +51,7 @@ On displays without a notch, such as an external monitor, the pill sits centred 
 - **A live visualizer.** The bars beside the notch move with the sound that's playing. While a timer shows its countdown there, the sound becomes a soft wave of light along the pill's lower edge.
 - **Media without ANC.** With Noise Cancellation off, the pill takes the Now Playing colour and shows the playing app's icon while audio plays through headphones (AirPods, any Bluetooth headset, or the headphone jack). In Settings › Pill, choose instead to show it for sound from any output, to keep it always visible, or to never show it.
 - **Notch, Dynamic Island or neither.** Sizes itself to the camera cutout on notch MacBooks and on the MacBook Pro with Dynamic Island. Choose which displays show it.
-- **Stays out of the way.** Clicks pass through to the menu bar. While another app is full screen it stays out of sight until you push the pointer to the top of the screen, like the menu bar. Clicking it never brings NotchANC to the front; only its search field takes the keyboard, and gives it back when the card closes.
+- **Stays out of the way.** Clicks pass through to the menu bar. While another app is full screen it stays out of sight until you push the pointer to the top of the screen, like the menu bar, and it hides while Mission Control or App Exposé is open. Clicking it never brings NotchANC to the front; only its search field takes the keyboard, and gives it back when the card closes.
 - **Right-click the pill** for Settings, Check for Updates and Quit.
 - **Hide the menu bar icon** if you prefer. Open NotchANC again to bring up Settings.
 - **Make it yours.** Pick the colour (any colour, or Monochrome for a plain black pill) and icon for each state, choose the menu bar icon, choose when the Now Playing pill shows, turn each tile and tab of the card on or off, change the keyboard shortcuts, set the timer's lengths, open at login, and get automatic updates.
@@ -103,7 +103,7 @@ These sources are undocumented and may change with a macOS update. If one stops 
 - The clipboard history holds the last fifty things you copied, saved in NotchANC's Application Support folder so it outlives a quit, until you delete a copy, clear the history or turn it off (a copy you open in Quick Look is written to a temporary file that is deleted when Quick Look closes); anything a password manager marks as secret is never kept. A copy you pin is saved there too until you unpin it, and Clear all leaves it. For a copied file, only its location is kept, not its contents. Turn the history off in Settings › Card.
 - The shelf remembers the paths of the files you dropped on it, nothing of their contents.
 - A focus session runs a Shortcut only if you picked one in Settings › Focus.
-- It stores nothing but your settings, the shelf's paths and the copies you pinned.
+- It stores nothing but your settings, the shelf's paths, the clipboard history and the copies you pinned.
 
 ## Scripting
 
